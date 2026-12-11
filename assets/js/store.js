@@ -2,7 +2,7 @@
 // Shared by app.html, instructor.html and home.html (same origin), so an
 // instructor comment written in one tab appears in the student's view.
 
-const KEY = "pamphilia.demo.v1";
+const KEY = "pamphilia.demo.v2";
 const base = new URL("../../", import.meta.url);
 
 let state = null;
@@ -134,4 +134,31 @@ export function thread(key) {
 
 export function wordCount(text) {
   return (text.trim().match(/\S+/g) || []).length;
+}
+
+// Unique IDs after deletions: max existing number + 1.
+export function nextId(list, prefix) {
+  const n = list.map((x) => Number(String(x.id).replace(prefix, ""))).filter((x) => !isNaN(x));
+  return `${prefix}${(n.length ? Math.max(...n) : 0) + 1}`;
+}
+
+// History for records edited in place (fields without a versions[] array).
+// Keeps the previous values so nothing is silently overwritten.
+export function track(obj, changes, author = "student") {
+  const before = {};
+  let changed = false;
+  Object.entries(changes).forEach(([k, v]) => {
+    if (JSON.stringify(obj[k]) !== JSON.stringify(v)) { before[k] = obj[k]; changed = true; }
+  });
+  if (!changed) return false;
+  obj.history = obj.history || [];
+  obj.history.push({ at: now(), author, before });
+  Object.assign(obj, changes);
+  return true;
+}
+
+// The principal question text in force: the instructor's fixed question when set.
+export function pqText() {
+  if (state.assignment.questionMode === "fixed") return state.assignment.fixedQuestion;
+  return current(question("PQ")).text;
 }

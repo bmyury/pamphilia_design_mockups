@@ -17,7 +17,7 @@ A clickable mockup of the Pamphilia Phase I research tutor, built from [`Pamphil
 | `traceability.html` | §22 scenarios → screen → test; spec sections → screens |
 | `design-system.html` | Tokens, badges, live contrast checks |
 
-Docs: [`docs/spec-issues.md`](docs/spec-issues.md) (15 specification ambiguities), [`docs/usability-test.md`](docs/usability-test.md) (5-participant script, not yet run).
+Docs: [`docs/spec-issues.md`](docs/spec-issues.md) (16 specification ambiguities), [`docs/usability-test.md`](docs/usability-test.md) (5-participant script, not yet run).
 
 ## How it works
 
@@ -31,7 +31,7 @@ Docs: [`docs/spec-issues.md`](docs/spec-issues.md) (15 specification ambiguities
 cd tests
 npm install
 npx playwright install chromium
-npx playwright test          # 21 §22 scenarios, axe on 31 views, keyboard, 375/768 px, contrast
+npx playwright test          # 21 §22 scenarios + 2 integrity checks, axe on 31 views, keyboard, 375/768 px, contrast
 npx html-validate ../*.html
 BASE_URL=https://bmyury.github.io/pamphilia_design_mockups/ npx playwright test   # against the live site
 ```

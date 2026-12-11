@@ -63,7 +63,7 @@ const STATUS = {
   "link-recorded": ["b-open", "link", "Link recorded, not read"],
   "consulted": ["b-ok", "eye", "Record opened"],
   "suggested": ["b-warn", "question", "Suggested, not consulted"],
-  "uploaded": ["b-ok", "check", "Uploaded, readable"],
+  "uploaded": ["b-ok", "check", "Uploaded"],
   "protected": ["b-open", "lock", "Protected by course policy"],
 };
 
@@ -85,7 +85,7 @@ export const STAGES = [
   { key: "C", letter: "C", name: "Foundations" },
   { key: "D", letter: "D", name: "Operational plan" },
   { key: "E", letter: "E", name: "Conducting research" },
-  { key: "F", letter: "F", name: "Synthesis and claims" },
+  { key: "F", letter: "F", name: "Synthesis, claims" },
   { key: "G", letter: "G", name: "Argument and outline" },
   { key: "H", letter: "H", name: "Independent writing" },
   { key: "I", letter: "I", name: "Editing and bibliography" },

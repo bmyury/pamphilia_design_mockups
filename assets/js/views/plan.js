@@ -61,6 +61,7 @@ const setup = {
       <h2 id="files-h">Materials in this project</h2>
       <p class="hint">The tutor can read uploaded files only. Materials you name are recorded but not read.</p>
       <ul class="file-list">${s.files.map((f) => `<li>${statusBadge(f.status)} <strong>${esc(f.name)}</strong> <span class="hint">${esc(f.note)}</span></li>`).join("")}</ul>
+      <p class="hint">Each material is also a card in the <a href="#/repository">research repository</a>.</p>
       <form class="inline-form" data-action="add-file">
         <div class="field"><label for="file-name">Add a material</label><input id="file-name" name="name" type="text" placeholder="File name or citation"></div>
         <fieldset class="radio-row"><legend>How</legend>
@@ -74,9 +75,14 @@ const setup = {
   submits: {
     "add-file": (d, form, ctx) => {
       if (!d.name.trim()) return;
-      ctx.s.files.push({ id: `fl${ctx.s.files.length + 1}`, name: d.name.trim(), status: d.how, readable: d.how === "uploaded",
-        note: d.how === "uploaded" ? "Text extracted; available to the tutor." : "Named by the student. No file uploaded; the tutor has not read it." });
-      store.persist(); ctx.rerender();
+      const up = d.how === "uploaded";
+      const note = up ? "Demo: no file attached. In the product the text would be extracted and readable by the tutor." : "Named by the student. No file uploaded; the tutor has not read it.";
+      ctx.s.files.push({ id: store.nextId(ctx.s.files, "fl"), name: d.name.trim(), status: d.how, readable: up, note });
+      const mid = store.nextId(ctx.s.materials, "M");
+      ctx.s.materials.push({ id: mid, kind: "Added at setup", role: "student-added", ident: { title: d.name.trim(), creator: null, date: null, language: null, edition: null, identifier: null, location: null },
+        access: { status: up ? "uploaded" : "named", url: null, upload: up ? d.name.trim() : null, note }, excerptIds: [], work: { done: null, remaining: null, unresolved: null, needed: null, connections: null }, annotations: [], versions: 1 });
+      dlg.say("setup", "system", `Added ${mid} to the repository (${up ? "upload" : "named only"}).`);
+      ctx.rerender();
     },
   },
 };
@@ -156,7 +162,7 @@ const b = {
     const notes = (s.reviewNotes || []).filter((n) => n.target === "B");
     return `${stageHead("B", "Research question decomposition", "A logical sequence of questions whose answers together provide a basis for answering the principal question. Order reflects dependencies; some can run in parallel.")}
       <h1>Intermediate questions</h1>
-      <p class="pq-ref"><span class="hint">Principal question (v${store.current(store.question("PQ")).v}):</span> <span class="prose">${esc(store.current(store.question("PQ")).text)}</span></p>
+      <p class="pq-ref"><span class="hint">Principal question${s.assignment.questionMode === "fixed" ? " (fixed by instructor)" : ` (v${store.current(store.question("PQ")).v})`}:</span> <span class="prose">${esc(store.pqText())}</span></p>
       ${flagList(qs.map((q) => q.id))}
       ${notes.map((n) => `<aside class="review-note" aria-label="Reviewer note">
         <div class="msg-meta">${actorBadge("ai", "reviewer")} ${statusBadge(n.status === "open" ? "open" : n.status === "accepted" ? "accepted" : "rejected", n.status === "open" ? "Open" : n.status === "accepted" ? "You added a question" : "You kept your sequence")}</div>
@@ -186,7 +192,7 @@ const b = {
   actions: {
     "clear-flag": clearFlagAction,
     "reopen-b": (el, ctx) => { ctx.s.project.stageStatus.B = "reopened"; store.persist(); ctx.rerender(); },
-    "note-keep": (el, ctx) => { ctx.s.reviewNotes.find((n) => n.id === el.dataset.id).status = "declined"; dlg.say("B", "student", "I’ll keep my sequence: Q4 already asks about literary form."); dlg.say("B", "ai", S().B.respond, "reviewer"); ctx.rerender(); },
+    "note-keep": (el, ctx) => { ctx.s.reviewNotes.find((n) => n.id === el.dataset.id).status = "declined"; dlg.say("B", "student", "I’ll keep my sequence: Q4 already asks about literary form."); dlg.say("B", "ai", S().B.kept, "reviewer"); ctx.rerender(); },
     "note-add-q": (el, ctx) => {
       const s = ctx.s; const n = s.reviewNotes.find((x) => x.id === el.dataset.id); n.status = "accepted";
       const qs = s.questions; const idx = qs.findIndex((q) => q.id === "Q4");
@@ -221,26 +227,43 @@ export function methodSlot(where) {
   </aside>`;
 }
 
+// Finalize / reopen control shared by C, D and G (§3: finalize without feedback; reopen any time).
+export function stageControls(s, key, saveAction, nextHref, nextLabel) {
+  const final = s.project.stageStatus[key] === "finalized";
+  return final
+    ? `<p class="final-note">${statusBadge("finalized")} Fields are locked. Reopen to revise; earlier values stay in the history.</p>
+       <div class="btn-row art-foot"><button class="btn" data-action="reopen-stage" data-stage="${key}">Reopen to revise</button><a class="btn btn-primary" href="${nextHref}">${nextLabel}</a></div>`
+    : `<div class="btn-row art-foot"><button class="btn" data-action="${saveAction}">Save</button><button class="btn btn-primary" data-action="${saveAction}" data-final="1">Save and finalize</button></div>`;
+}
+export const reopenStage = (el, ctx) => { ctx.s.project.stageStatus[el.dataset.stage] = "reopened"; dlg.say(el.dataset.stage === "D" ? "D1" : el.dataset.stage, "system", `Stage ${el.dataset.stage} reopened.`); ctx.rerender(); };
+const locked = (s, key) => (s.project.stageStatus[key] === "finalized" ? "readonly" : "");
+function historyList(obj) {
+  if (!obj.history?.length) return "";
+  return `<details class="versions"><summary>History (${obj.history.length} earlier value${obj.history.length > 1 ? "s" : ""})</summary><ol>${obj.history.map((h) => `<li><time datetime="${h.at}">${fmtDate(h.at)}</time> ${actorBadge(h.author)}<ul class="plain">${Object.entries(h.before).map(([k, v]) => `<li><strong>${esc(k)}:</strong> ${esc(typeof v === "object" ? JSON.stringify(v) : v ?? "empty")}</li>`).join("")}</ul></li>`).join("")}</ol></details>`;
+}
+
 const c = {
   stage: "C", owns: [],
   title: () => "C · Foundations",
   thread: () => "C", script: () => "C", mode: () => "reviewer",
   opening: () => S().C.open,
-  anchors: () => [],
+  anchors: () => ["C"],
   drawerActions: () => [feedbackAct("C", "C"), explainAct("C", "C"),
     { id: "scenario", label: "Help me identify materials", run: ({ s }) => dlg.say("C", "ai", `Starting point: ${SCENARIOS[s.foundations.scenario][0]}. ${SCENARIOS[s.foundations.scenario][1].split("? ")[0]}?`, "tutor") }],
   render: ({ s }) => {
     const compact = s.project.compact;
     const f = s.foundations;
+    const ro = locked(s, "C");
     return `${stageHead("C", "Research foundations", "Why can these materials and methods answer the question? Four connected activities, each a short conversation or a longer note. None is compulsory.")}
       <h1>Foundation note</h1>
       <p class="hint">${compact ? "Short-essay view: a brief check of assigned readings, concepts, methods and material is enough." : "Extended view: each activity is a working note."}</p>
       <div class="foundations ${compact ? "is-compact" : ""}">
         ${f.activities.map((act) => `
           <details class="fnd" ${compact ? "" : "open"}>
-            <summary><span class="fnd-title">${esc(act.title)}</span> ${statusBadge(act.status)}</summary>
+            <summary><span class="fnd-title">${esc(act.title)}</span> ${statusBadge(s.project.stageStatus.C === "finalized" ? "finalized" : "draft")}</summary>
             <label class="visually-hidden" for="fnd-${act.id}">${esc(act.title)} note</label>
-            <textarea id="fnd-${act.id}" class="prose-input" rows="${compact ? 3 : 6}" data-fid="${act.id}">${esc(act.text)}</textarea>
+            <textarea id="fnd-${act.id}" class="prose-input" rows="${compact ? 3 : 6}" data-fid="${act.id}" ${ro}>${esc(act.text)}</textarea>
+            ${historyList(act)}
           </details>`).join("")}
       </div>
       <section class="scenarios" aria-labelledby="scn-h">
@@ -252,17 +275,20 @@ const c = {
         <p class="hint">Potential sources stay distinct from confirmed, accessible sources. Collecting sensitive participant data is out of scope in this pilot.</p>
       </section>
       ${methodSlot("Stage C")}
-      <div class="btn-row art-foot">
-        <button class="btn" data-action="save-c">Save note</button>
-        <a class="btn" href="#/b">Revise a question first</a>
-        <a class="btn btn-primary" href="#/d">Continue to Stage D</a>
-      </div>`;
+      <p><a href="#/b">Revise a question before planning</a></p>
+      ${stageControls(s, "C", "save-c", "#/d", "Continue to Stage D")}`;
   },
   changes: { "set-scenario": (el, ctx) => { ctx.s.foundations.scenario = el.value; store.persist(); ctx.rerender(); } },
   actions: {
+    "reopen-stage": reopenStage,
     "save-c": (el, ctx) => {
-      document.querySelectorAll("textarea[data-fid]").forEach((ta) => { ctx.s.foundations.activities.find((x) => x.id === ta.dataset.fid).text = ta.value; });
-      dlg.say("C", "system", "Foundation note saved."); dlg.say("C", "ai", S().C.finalize, "tutor"); ctx.rerender();
+      let n = 0;
+      document.querySelectorAll("textarea[data-fid]").forEach((ta) => { if (store.track(ctx.s.foundations.activities.find((x) => x.id === ta.dataset.fid), { text: ta.value })) n++; });
+      const final = !!el.dataset.final;
+      ctx.s.project.stageStatus.C = final ? "finalized" : "in-progress";
+      dlg.say("C", "system", `Foundation note saved${n ? ` (${n} activit${n > 1 ? "ies" : "y"} changed; earlier text kept in history)` : ""}${final ? " and finalized" : ""}.`);
+      if (final) dlg.say("C", "ai", S().C.finalize, "tutor");
+      ctx.rerender();
     },
   },
 };
@@ -274,7 +300,6 @@ const RESP = {
   shared: "Student + AI (specify operations)",
   ai: "AI performs a defined procedure",
 };
-const PROTECTED = ["P1", "P4", "P5", "P6"]; // selection in studied readings, interpretation (course policy)
 const delegated = (p) => p.responsibility === "shared" || p.responsibility === "ai";
 
 const d = {
@@ -299,94 +324,153 @@ const d = {
       <nav class="subtabs" aria-label="Planning steps"><ul>${tabs.map(([k, l]) => `<li><a href="#/d/${k}" ${tab === k ? 'aria-current="page"' : ""}>${l}</a></li>`).join("")}</ul></nav>
       ${flagList(s.procedures.map((p) => p.id))}
       ${tab === "d1" ? d1(s) : tab === "d2" ? d2(s) : d3(s)}
-      ${methodSlot("Stage D")}`;
+      ${methodSlot("Stage D")}
+      ${stageControls(s, "D", "save-d", tab === "d1" ? "#/d/d2" : tab === "d2" ? "#/d/d3" : "#/e", tab === "d1" ? "Allocate responsibilities" : tab === "d2" ? "Plan verification" : "Start research (Stage E)")}`;
   },
   actions: {
     "clear-flag": clearFlagAction,
+    "reopen-stage": reopenStage,
     "delegate-question": (el, ctx) => {
       const q = document.getElementById("whole-q").value;
       dlg.say("D2", "student", `Can AI do all of ${q}?`);
       dlg.say("D2", "ai", S().D2.wholeQuestion, "tutor", { boundary: "whole-question" });
       document.body.classList.add("drawer-open"); ctx.rerender();
     },
-    "save-d3": (el, ctx) => {
+    "move-proc": (el, ctx) => {
+      const list = ctx.s.procedures; const i = list.findIndex((p) => p.id === el.dataset.id); const j = i + Number(el.dataset.dir);
+      if (j < 0 || j >= list.length) return;
+      [list[i], list[j]] = [list[j], list[i]]; dlg.say("D1", "system", `${el.dataset.id} moved.`); ctx.rerender();
+    },
+    "save-d": (el, ctx) => {
+      const s = ctx.s; const tab = ctx.route.sub || "d1"; const key = tab.toUpperCase();
       let weak = [];
-      document.querySelectorAll("[data-vp]").forEach((ta) => {
-        const [pid, dim] = ta.dataset.vp.split(":");
-        const p = store.procedure(pid); p.verification = p.verification || {}; p.verification[dim] = ta.value;
-        if (/(ask|get|have)\s+(the\s+)?ai\b.*\b(check|confirm|verify)|ai\s+(double[- ]?)?check|double[- ]?check with ai/i.test(ta.value)) weak.push(`${pid} ${dim}`);
-      });
-      ctx.s.verificationWarnings = weak;
+      if (tab === "d1") {
+        document.querySelectorAll("[data-pf]").forEach((inp) => {
+          const [pid, field] = inp.dataset.pf.split(":"); const p = store.procedure(pid);
+          const v = field === "questionIds" || field === "dependsOn" ? inp.value.split(/[,\s]+/).filter(Boolean) : inp.value;
+          if (store.track(p, { [field]: v })) store.flagDownstream(pid, `${pid} ${field} revised.`);
+        });
+      }
+      if (tab === "d2") {
+        document.querySelectorAll("[data-split]").forEach((ta) => {
+          const [pid, who] = ta.dataset.split.split(":"); const p = store.procedure(pid);
+          store.track(p, { split: { ...p.split, [who]: ta.value } });
+        });
+      }
+      if (tab === "d3") {
+        document.querySelectorAll("[data-vp]").forEach((ta) => {
+          const [pid, dim] = ta.dataset.vp.split(":"); const p = store.procedure(pid);
+          store.track(p, { verification: { ...(p.verification || {}), [dim]: ta.value } });
+          if (/(ask|get|have)\s+(the\s+)?ai\b.*\b(check|confirm|verify)|ai\s+(double[- ]?)?check|double[- ]?check with ai/i.test(ta.value)) weak.push(`${pid} ${dim}`);
+        });
+        s.verificationWarnings = weak;
+      }
+      const final = !!el.dataset.final && !weak.length;
+      s.project.stageStatus.D = final ? "finalized" : "in-progress";
       if (weak.length) dlg.say("D3", "ai", S().D3.aiDoubleCheck, "reviewer", { boundary: "self-verify" });
-      else dlg.say("D3", "system", "Verification plan saved.");
-      store.persist(); ctx.rerender();
+      else dlg.say(key, "system", `${key} saved${final ? "; plan finalized" : ""}.`);
+      if (final) dlg.say(key, "ai", S().D3.finalize, "tutor");
+      ctx.rerender();
+    },
+  },
+  submits: {
+    "add-proc": (data, form, ctx) => {
+      if (!data.title.trim()) return;
+      const id = store.nextId(ctx.s.procedures, "P");
+      ctx.s.procedures.push({ id, questionIds: data.questions.split(/[,\s]+/).filter(Boolean), title: data.title.trim(), description: data.description.trim(), responsibility: "student", split: null, existing: null, gap: null, dependsOn: [], status: "not-started", verification: null, materialIds: [], protected: false });
+      ctx.s.project.stageStatus.D = "in-progress";
+      dlg.say("D1", "system", `${id} added.`); ctx.rerender();
     },
   },
   changes: {
     "set-resp": (el, ctx) => {
       const p = store.procedure(el.dataset.pid);
-      if (el.value === "ai" && PROTECTED.includes(p.id)) {
-        dlg.say("D2", "ai", S().D2.protected, "tutor", { boundary: "protected" });
+      if ((el.value === "ai" || el.value === "shared") && p.protected) {
+        dlg.say("D2", "ai", `${S().D2.protected} (${p.protectedReason}.) “Student with AI review” is available.`, "tutor", { boundary: "protected" });
         document.body.classList.add("drawer-open");
         ctx.rerender(); return; // value not stored
       }
-      p.responsibility = el.value;
+      store.track(p, { responsibility: el.value });
       if (delegated(p) && !p.split) p.split = { student: "", ai: "" };
+      ctx.s.project.stageStatus.D = "in-progress";
       store.persist(); ctx.rerender();
     },
-    "set-split": (el, ctx) => { const p = store.procedure(el.dataset.pid); p.split[el.dataset.who] = el.value; store.persist(); },
   },
 };
 
 function d1(s) {
-  return `<div class="table-wrap"><table class="proc-table">
+  const ro = locked(s, "D");
+  if (ro) return d1ReadOnly(s);
+  const qids = s.questions.filter((q) => q.kind === "intermediate").map((q) => q.id).join(", ");
+  return `<div class="table-wrap" tabindex="0"><table class="proc-table">
     <caption>Procedures in the order you will carry them out</caption>
-    <thead><tr><th scope="col">ID</th><th scope="col">Question</th><th scope="col">Procedure</th><th scope="col">Depends on</th><th scope="col">What you already have / what is missing</th><th scope="col">Status</th></tr></thead>
-    <tbody>${s.procedures.map((p) => `<tr id="row-${p.id}">
-      <th scope="row">${p.id}</th><td>${p.questionIds.join(", ")}</td>
-      <td><strong>${esc(p.title)}</strong><br><span class="prose-sm">${esc(p.description)}</span></td>
-      <td>${p.dependsOn.join(", ") || "—"}</td>
-      <td>${p.existing ? `<p class="anno"><span class="anno-k">Have:</span> ${esc(p.existing)}</p>` : ""}${p.gap ? `<p class="anno"><span class="anno-k">Missing:</span> ${esc(p.gap)}</p>` : ""}${!p.existing && !p.gap ? "—" : ""}</td>
-      <td>${statusBadge(p.status === "verifying" ? "verifying" : p.status)}</td></tr>`).join("")}</tbody>
+    <thead><tr><th scope="col">ID</th><th scope="col">Questions</th><th scope="col">Procedure</th><th scope="col">Depends on</th><th scope="col">What you already have / what is missing</th><th scope="col">Status</th></tr></thead>
+    <tbody>${s.procedures.map((p, i) => `<tr id="row-${p.id}">
+      <th scope="row">${p.id}${ro ? "" : `<span class="move"><button class="btn btn-quiet sm" data-action="move-proc" data-id="${p.id}" data-dir="-1" ${i === 0 ? "disabled" : ""}>Up<span class="visually-hidden"> ${p.id}</span></button><button class="btn btn-quiet sm" data-action="move-proc" data-id="${p.id}" data-dir="1" ${i === s.procedures.length - 1 ? "disabled" : ""}>Down<span class="visually-hidden"> ${p.id}</span></button></span>`}</th>
+      <td><label class="visually-hidden" for="pq-${p.id}">Questions for ${p.id}</label><input id="pq-${p.id}" type="text" class="narrow" data-pf="${p.id}:questionIds" value="${esc(p.questionIds.join(", "))}" ${ro}></td>
+      <td class="proc-cell"><label class="visually-hidden" for="pt-${p.id}">Title of ${p.id}</label><input id="pt-${p.id}" type="text" data-pf="${p.id}:title" value="${esc(p.title)}" ${ro}>
+        <label class="visually-hidden" for="pd-${p.id}">Description of ${p.id}</label><textarea id="pd-${p.id}" rows="4" class="prose-sm" data-pf="${p.id}:description" ${ro}>${esc(p.description)}</textarea>${historyList(p)}</td>
+      <td><label class="visually-hidden" for="pdep-${p.id}">${p.id} depends on</label><input id="pdep-${p.id}" type="text" class="narrow" data-pf="${p.id}:dependsOn" value="${esc(p.dependsOn.join(", "))}" ${ro}></td>
+      <td><label class="anno-k" for="ph-${p.id}">Have</label><textarea id="ph-${p.id}" rows="3" data-pf="${p.id}:existing" ${ro}>${esc(p.existing || "")}</textarea>
+        <label class="anno-k" for="pg-${p.id}">Missing</label><textarea id="pg-${p.id}" rows="3" data-pf="${p.id}:gap" ${ro}>${esc(p.gap || "")}</textarea></td>
+      <td>${statusBadge(p.status)}</td></tr>`).join("")}</tbody>
   </table></div>
-  <p class="hint">Selecting relevant passages in assigned or previously studied materials is your work; the tutor can guide the method but does not select them.</p>
-  <div class="btn-row art-foot"><a class="btn" href="#/b">A question is missing: return to B</a><a class="btn btn-primary" href="#/d/d2">Allocate responsibilities</a></div>`;
+  ${ro ? "" : `<details class="new-finding"><summary>Add a procedure</summary><form class="inline-form" data-action="add-proc">
+    <div class="field"><label for="np-t">Procedure</label><input id="np-t" name="title" type="text"></div>
+    <div class="field"><label for="np-d">What you will do</label><input id="np-d" name="description" type="text"></div>
+    <div class="field"><label for="np-q">For questions (${esc(qids)})</label><input id="np-q" name="questions" type="text"></div>
+    <button class="btn" type="submit">Add procedure</button></form></details>`}
+  <p class="hint">Selecting relevant passages in assigned or previously studied materials is your work; the tutor can guide the method but does not select them. <a href="#/b">A question is missing: return to B</a></p>`;
+}
+
+function d1ReadOnly(s) {
+  return `<div class="table-wrap" tabindex="0"><table class="proc-table proc-ro">
+    <caption>Procedures in the order you will carry them out</caption>
+    <thead><tr><th scope="col">ID</th><th scope="col">Questions</th><th scope="col">Procedure</th><th scope="col">Depends on</th><th scope="col">What you already have / what is missing</th><th scope="col">Status</th></tr></thead>
+    <tbody>${s.procedures.map((p) => `<tr id="row-${p.id}">
+      <th scope="row">${p.id}</th><td>${esc(p.questionIds.join(", "))}</td>
+      <td class="proc-cell"><strong>${esc(p.title)}</strong><span class="prose-sm">${esc(p.description)}</span>${historyList(p)}</td>
+      <td>${esc(p.dependsOn.join(", ")) || "None"}</td>
+      <td>${p.existing ? `<p class="anno"><span class="anno-k">Have:</span> ${esc(p.existing)}</p>` : ""}${p.gap ? `<p class="anno"><span class="anno-k">Missing:</span> ${esc(p.gap)}</p>` : ""}${!p.existing && !p.gap ? "None recorded" : ""}</td>
+      <td>${statusBadge(p.status)}</td></tr>`).join("")}</tbody>
+  </table></div>
+  <p class="hint">Selecting relevant passages in assigned or previously studied materials is your work; the tutor can guide the method but does not select them.</p>`;
 }
 
 function d2(s) {
   const qs = s.questions.filter((q) => q.kind === "intermediate");
-  return `<div class="table-wrap"><table class="proc-table">
+  const ro = locked(s, "D");
+  return `<div class="table-wrap" tabindex="0"><table class="proc-table">
     <caption>Who does what, on the same procedure list</caption>
     <thead><tr><th scope="col">ID</th><th scope="col">Procedure</th><th scope="col">Responsibility</th></tr></thead>
     <tbody>${s.procedures.map((p) => `<tr>
-      <th scope="row">${p.id}</th><td>${esc(p.title)} ${PROTECTED.includes(p.id) ? statusBadge("protected", "Protected task") : ""}</td>
+      <th scope="row">${p.id}</th><td>${esc(p.title)} ${p.protected ? `${statusBadge("protected", "Protected task")}<br><span class="hint">${esc(p.protectedReason || "")}</span>` : ""}</td>
       <td><label class="visually-hidden" for="resp-${p.id}">Responsibility for ${p.id}</label>
-        <select id="resp-${p.id}" data-action="set-resp" data-pid="${p.id}">${Object.entries(RESP).map(([k, l]) => `<option value="${k}" ${p.responsibility === k ? "selected" : ""}>${l}</option>`).join("")}</select>
+        <select id="resp-${p.id}" data-action="set-resp" data-pid="${p.id}" ${ro ? "disabled" : ""}>${Object.entries(RESP).map(([k, l]) => `<option value="${k}" ${p.responsibility === k ? "selected" : ""}>${l}</option>`).join("")}</select>
         ${delegated(p) ? `<div class="split">
-          <div class="field"><label for="sp-s-${p.id}">${actorBadge("student")} You will</label><input id="sp-s-${p.id}" type="text" data-action="set-split" data-pid="${p.id}" data-who="student" value="${esc(p.split?.student)}"></div>
-          <div class="field"><label for="sp-a-${p.id}">${actorBadge("ai", "research-assistant")} will</label><input id="sp-a-${p.id}" type="text" data-action="set-split" data-pid="${p.id}" data-who="ai" value="${esc(p.split?.ai)}"></div></div>` : ""}
+          <div class="field"><label for="sp-s-${p.id}">${actorBadge("student")} You will</label><textarea id="sp-s-${p.id}" rows="2" data-split="${p.id}:student" ${ro}>${esc(p.split?.student)}</textarea></div>
+          <div class="field"><label for="sp-a-${p.id}">${actorBadge("ai", "research-assistant")} will</label><textarea id="sp-a-${p.id}" rows="2" data-split="${p.id}:ai" ${ro}>${esc(p.split?.ai)}</textarea></div></div>` : ""}
       </td></tr>`).join("")}</tbody>
   </table></div>
-  <p class="hint">No minimum share of AI use is required. Protected operations follow your course policy: ${esc(s.assignment.prohibitedAI.slice(0, 2).join("; ").toLowerCase())}.</p>
+  <p class="hint">No minimum share of AI use is required. Protected procedures are set by your instructor’s course policy.</p>
   <div class="inline-form">
     <div class="field"><label for="whole-q">Delegate a whole question?</label>
       <select id="whole-q">${qs.map((q) => `<option>${q.id}</option>`).join("")}</select></div>
     <button class="btn" data-action="delegate-question">Ask AI to answer this question</button>
-  </div>
-  <div class="btn-row art-foot"><a class="btn btn-primary" href="#/d/d3">Plan verification</a></div>`;
+  </div>`;
 }
 
 function d3(s) {
   const rows = s.procedures.filter(delegated);
   const fb = s.procedures.filter((p) => p.responsibility === "review");
   const warn = s.verificationWarnings || [];
+  const ro = locked(s, "D");
   return `<p>Only fully or partly delegated procedures appear here (${rows.length} of ${s.procedures.length}).${fb.length ? ` ${fb.map((p) => p.id).join(", ")} use AI review only: feedback needs no verification.` : ""}</p>
     ${warn.length ? `<div class="flag-box" role="alert"><h3>${icon("alert")} Not independent verification: ${esc(warn.join(", "))}</h3><p>AI confirming its own result does not verify it. Name a check you will perform on the original source.</p></div>` : ""}
     ${rows.map((p) => `<fieldset class="vplan" id="vplan-${p.id}"><legend><span class="q-id">${p.id}</span> ${esc(p.title)} <span class="hint">AI: ${esc(p.split?.ai || "defined procedure")}</span></legend>
       ${[["accuracy", "Factual accuracy"], ["relevance", "Analytical relevance"], ["adequacy", "Adequacy / sufficiency"]].map(([k, l]) => `
-        <div class="field"><label for="vp-${p.id}-${k}">${l}</label><textarea id="vp-${p.id}-${k}" rows="2" data-vp="${p.id}:${k}">${esc(p.verification?.[k] || "")}</textarea></div>`).join("")}
-    </fieldset>`).join("")}
-    <div class="btn-row art-foot"><button class="btn" data-action="save-d3">Save verification plan</button><a class="btn btn-primary" href="#/e">Start research (Stage E)</a></div>`;
+        <div class="field"><label for="vp-${p.id}-${k}">${l}</label><textarea id="vp-${p.id}-${k}" rows="2" data-vp="${p.id}:${k}" ${ro}>${esc(p.verification?.[k] || "")}</textarea></div>`).join("")}
+    </fieldset>`).join("")}`;
 }
 
 export const VIEWS = { setup, a, b, c, d };

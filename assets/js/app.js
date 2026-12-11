@@ -56,8 +56,8 @@ function header(s) {
     </div>
     <div class="hdr-right">
       <span class="save-state" role="status" aria-live="polite" id="save-state">${icon("check")}Saved</span>
-      ${course ? `<button class="badge b-instructor vis-btn" data-action="show-visibility">${icon("eye")}Instructor can view</button>` : ""}
-      <button class="btn" data-action="export">Export</button>
+      ${course ? `<button class="badge b-instructor vis-btn" data-action="show-visibility" aria-label="Instructor can view this project: details">${icon("eye")}Instructor can view</button>` : ""}
+      <button class="btn" data-action="export">Export (demo)</button>
       <button class="btn btn-quiet" data-action="show-help">Help</button>
       ${newTab}
       ${returnLink}
@@ -86,6 +86,7 @@ function rail(s, route) {
     `<path d="M13 ${y(from)} C 1 ${y(from) - 10}, 1 ${y(to) + 10}, 13 ${y(to)}" class="rail-return"/>`).join("");
   return `
   <nav id="stage-nav" class="stage-nav" aria-label="Project stages">
+    <button class="btn btn-quiet panel-close" data-action="toggle-nav">Close stages</button>
     <div class="rail">
       <svg class="rail-svg" width="40" height="${STAGES.length * ROW}" aria-hidden="true" focusable="false">
         <line x1="24" y1="${y(0)}" x2="24" y2="${y(STAGES.length - 1)}" class="rail-line"/>${back}
@@ -116,12 +117,14 @@ function statusIcon(status) {
 function drawer(s, view, ctx) {
   const key = view.thread(ctx);
   const msgs = store.thread(key);
-  const comments = s.comments.filter((c) => view.anchors && view.anchors(ctx).includes(c.anchor.id));
+  const anchorIds = view.anchors ? view.anchors(ctx) : [];
+  const comments = s.comments.filter((c) => anchorIds.includes(c.anchor.id) || (c.anchor.type === "dialogue" && c.anchor.id.split("#")[0] === key));
   const acts = (view.drawerActions ? view.drawerActions(ctx) : []).map((a) =>
     `<button class="btn" data-action="drawer-act" data-id="${a.id}">${esc(a.label)}</button>`).join("");
   const mode = view.mode ? view.mode(ctx) : "tutor";
   return `
   <aside id="dialogue" class="drawer" aria-label="Contextual dialogue">
+    <button class="btn btn-quiet panel-close" data-action="toggle-drawer">Close dialogue</button>
     <div class="drawer-tabs" role="tablist" aria-label="Dialogue">
       <button role="tab" id="tab-ai" aria-controls="panel-ai" aria-selected="${drawerTab === "ai"}" tabindex="${drawerTab === "ai" ? 0 : -1}" data-action="drawer-tab" data-tab="ai">AI dialogue</button>
       <button role="tab" id="tab-ins" aria-controls="panel-ins" aria-selected="${drawerTab === "ins"}" tabindex="${drawerTab === "ins" ? 0 : -1}" data-action="drawer-tab" data-tab="ins">Instructor comments <span class="count">${comments.filter((c) => c.status === "open").length}</span></button>
@@ -176,8 +179,34 @@ export function commentBlock(c) {
 
 // ---- Render ----------------------------------------------------------------
 let lastView = null;
+// Unsaved field values survive re-renders (feedback requests, messages, other tabs).
+function captureDirty() {
+  const out = {};
+  app.querySelectorAll("textarea[id], input[type=text][id]").forEach((el) => {
+    if (el.value !== el.defaultValue) out[el.id] = { value: el.value, base: el.defaultValue };
+  });
+  return out;
+}
+function restoreDirty(dirty) {
+  let n = 0;
+  Object.entries(dirty).forEach(([id, d]) => {
+    const el = document.getElementById(id);
+    if (el && el.defaultValue === d.base) { el.value = d.value; n++; }
+  });
+  return n;
+}
+export function markDirtyState() {
+  const st = document.getElementById("save-state");
+  if (!st) return;
+  const dirty = Object.keys(captureDirty()).filter((id) => id !== "composer-text" && !id.startsWith("reply-")).length;
+  st.innerHTML = dirty ? `${icon("pencil")}Unsaved changes` : `${icon("check")}Saved`;
+  st.classList.toggle("is-dirty", !!dirty);
+}
+
 function render() {
   const s = store.get();
+  const prevKey = lastView;
+  const dirty = captureDirty();
   const route = parseRoute();
   const view = viewFor(route);
   const ctx = { s, route, go, rerender: render, embed: EMBED };
@@ -205,6 +234,8 @@ function render() {
   // Move focus to the new artifact on route change (not on first load, so Tab starts at the skip links).
   if (lastView !== null && lastView !== key) document.getElementById("main").focus({ preventScroll: false });
   lastView = key;
+  if (prevKey === key) restoreDirty(dirty);
+  markDirtyState();
   const thread = app.querySelector(".thread");
   if (thread) thread.scrollTop = thread.scrollHeight;
 }
@@ -263,17 +294,23 @@ const GLOBAL = {
 
 function exportDoc() {
   const s = store.get();
+  const words = s.drafts.reduce((n, d) => n + store.wordCount(store.current(d).text), 0);
+  const warnings = [
+    ...s.materials.filter((m) => m.verification && ["pending", "unverified", "partly"].includes(m.verification.decision)).map((m) => `${m.id} ${m.ident.title}: ${m.verification.decision}`),
+    ...s.findings.filter((f) => f.status !== "established").map((f) => `${f.id}: ${f.status}`),
+    ...s.bibliography.flatMap((b) => b.issues.map((i) => `${b.id}: ${i}`)),
+  ];
   const body = s.outline.sections.map((sec) => {
     const d = store.draft(sec.id);
     return `<h2>${esc(sec.title)}</h2><p>${esc(store.current(d).text)}</p>`;
   }).join("");
   const bib = s.bibliography.filter((b) => b.cited).map((b) => `<p>${esc(Object.values(b.fields).filter(Boolean).join(", "))}${b.issues.length ? " [CHECK: " + esc(b.issues.join(" ")) + "]" : ""}</p>`).join("");
-  const html = `<html><head><meta charset="utf-8"><title>${esc(s.project.title)}</title></head><body><h1>${esc(s.project.title)}</h1>${body}<h2>Bibliography</h2>${bib}<p><em>Exported from Pamphilia demo. No grade was sent to the course; submit this file through your course assignment.</em></p></body></html>`;
+  const html = `<html><head><meta charset="utf-8"><title>${esc(s.project.title)}</title></head><body><h1>${esc(s.project.title)}</h1>${body}<h2>Bibliography</h2>${bib}<p>Word count: ${words} (limit ${s.assignment.wordLimit}).</p><h2>Unresolved verification and citation warnings</h2><ul>${warnings.map((w) => `<li>${esc(w)}</li>`).join("")}</ul><p><em>Demo export: HTML saved with a .doc extension, not DOCX. Exported from Pamphilia demo. No grade was sent to the course; submit this file through your course assignment.</em></p></body></html>`;
   const blob = new Blob([html], { type: "application/msword" });
   const a = document.createElement("a");
   a.href = URL.createObjectURL(blob); a.download = "bathhouse-essay.doc"; a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
-  const st = document.getElementById("save-state"); if (st) st.innerHTML = `${icon("check")}Exported .doc (no grade sync)`;
+  const st = document.getElementById("save-state"); if (st) st.innerHTML = `${icon("check")}Exported (no grade sync)`;
 }
 
 app.addEventListener("click", async (e) => {
@@ -297,6 +334,8 @@ app.addEventListener("click", async (e) => {
   if (GLOBAL[name]) { e.preventDefault(); await GLOBAL[name](el, ctx); return; }
   if (view.actions?.[name]) { e.preventDefault(); view.actions[name](el, ctx); }
 });
+
+app.addEventListener("input", () => markDirtyState());
 
 app.addEventListener("change", (e) => {
   const el = e.target.closest("[data-action]");
@@ -343,10 +382,7 @@ document.addEventListener("keydown", (e) => {
   }
 });
 
-store.onChange(() => {
-  const st = document.getElementById("save-state");
-  if (st) st.innerHTML = `${icon("check")}Saved`;
-});
+store.onChange(() => markDirtyState());
 
 // ---- Boot --------------------------------------------------------------------
 (async function boot() {

@@ -13,6 +13,7 @@ const PAGES = [
 ];
 
 test.beforeEach(async ({ page }) => {
+  if (!test.info().title.startsWith("screenshots")) await page.route(/fonts\.(googleapis|gstatic)\.com/, (r) => r.abort());
   await page.goto("index.html");
   await page.evaluate(() => localStorage.clear());
 });

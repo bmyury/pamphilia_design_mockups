@@ -2,7 +2,7 @@
 import * as store from "../store.js";
 import * as dlg from "../dialogue.js";
 import { esc, icon, statusBadge, actorBadge, fmtDate } from "../ui.js";
-import { stageHead, flagList, clearFlagAction } from "./plan.js";
+import { stageHead, flagList, clearFlagAction, stageControls, reopenStage } from "./plan.js";
 import { evidenceChip } from "./research.js";
 
 const S = () => dlg.S();
@@ -24,22 +24,26 @@ const g = {
     const o = s.outline;
     const budget = o.sections.reduce((n, x) => n + Number(x.budget || 0), 0);
     const used = new Set(o.sections.flatMap((x) => x.findingIds));
+    const ro = s.project.stageStatus.G === "finalized" ? "readonly" : "";
     return `${stageHead("G", "Argument development and text outline", "Translate the logic of discovery into the logic of argumentation. The order of your procedures need not be the order of the essay.")}
       <h1>Outline</h1>
       ${flagList(o.sections.map((x) => x.id))}
-      <form data-action="save-outline">
-        <div class="field"><label for="thesis">Your answer to the principal question (thesis)</label><textarea id="thesis" name="thesis" class="prose-input" rows="3">${esc(o.thesis)}</textarea></div>
+      <form data-action="save-outline" id="outline-form">
+        <div class="field"><label for="thesis">Your answer to the principal question (thesis)</label><textarea id="thesis" name="thesis" class="prose-input" rows="3" ${ro}>${esc(o.thesis)}</textarea></div>
         <ol class="outline">${o.sections.map((x, i) => `<li class="osec ${store.openFlags(x.id).length ? "is-flagged" : ""}">
           <div class="osec-head"><span class="q-id">${x.id}</span>
-            <label class="visually-hidden" for="ot-${x.id}">Section ${x.id} title</label><input id="ot-${x.id}" name="title-${x.id}" type="text" value="${esc(x.title)}">
-            <span class="btn-row"><button class="btn btn-quiet sm" type="button" data-action="move" data-id="${x.id}" data-dir="-1" ${i === 0 ? "disabled" : ""}>Move up<span class="visually-hidden"> ${x.id}</span></button><button class="btn btn-quiet sm" type="button" data-action="move" data-id="${x.id}" data-dir="1" ${i === o.sections.length - 1 ? "disabled" : ""}>Move down<span class="visually-hidden"> ${x.id}</span></button></span></div>
-          <div class="field"><label for="of-${x.id}">What this section establishes for the reader</label><input id="of-${x.id}" name="fn-${x.id}" type="text" value="${esc(x.function)}"></div>
-          <div class="osec-meta"><div class="field budget"><label for="ob-${x.id}">Words</label><input id="ob-${x.id}" name="budget-${x.id}" type="text" inputmode="numeric" value="${x.budget}"></div>
-          <div><span class="hint">Findings used:</span> <ul class="ev-inline">${x.findingIds.map(evidenceChip).join("") || "<li class='hint'>none</li>"}</ul></div></div>
+            <label class="visually-hidden" for="ot-${x.id}">Section ${x.id} title</label><input id="ot-${x.id}" name="title-${x.id}" type="text" value="${esc(x.title)}" ${ro}>
+            <span class="btn-row"><button class="btn btn-quiet sm" type="button" data-action="move" data-id="${x.id}" data-dir="-1" ${i === 0 || ro ? "disabled" : ""}>Move up<span class="visually-hidden"> ${x.id}</span></button><button class="btn btn-quiet sm" type="button" data-action="move" data-id="${x.id}" data-dir="1" ${i === o.sections.length - 1 || ro ? "disabled" : ""}>Move down<span class="visually-hidden"> ${x.id}</span></button></span></div>
+          <div class="field"><label for="of-${x.id}">What this section establishes for the reader</label><input id="of-${x.id}" name="fn-${x.id}" type="text" value="${esc(x.function)}" ${ro}></div>
+          <div class="osec-meta"><div class="field budget"><label for="ob-${x.id}">Words</label><input id="ob-${x.id}" name="budget-${x.id}" type="text" inputmode="numeric" value="${x.budget}" ${ro}></div>
+          <div><span class="hint">Findings and claims used:</span> <ul class="ev-inline">${x.findingIds.map((id) => `${evidenceChip(id).replace("</li>", "")}${ro ? "" : ` <button type="button" class="btn btn-quiet sm" data-action="unlink" data-sec="${x.id}" data-id="${id}">Unlink<span class="visually-hidden"> ${id} from ${x.id}</span></button>`}</li>`).join("") || "<li class='hint'>none</li>"}</ul>
+            ${ro ? "" : `<label class="visually-hidden" for="lk-${x.id}">Link a finding or claim to ${x.id}</label><select id="lk-${x.id}" class="link-sel"><option value="">Link a finding or claim…</option>${[...s.findings.map((f) => f.id), ...s.claims.map((c) => c.id)].filter((id) => !x.findingIds.includes(id)).map((id) => `<option value="${id}">${esc(store.recordLabel(id).slice(0, 70))}</option>`).join("")}</select> <button type="button" class="btn btn-quiet sm" data-action="link" data-sec="${x.id}">Link<span class="visually-hidden"> to ${x.id}</span></button>`}</div></div>
         </li>`).join("")}</ol>
         <p class="budget-sum">Planned ${budget} words of ${s.assignment.wordLimit} ${budget > s.assignment.wordLimit ? statusBadge("flagged", "Over the limit") : statusBadge("done", "Within limit")}</p>
-        <div class="btn-row"><button class="btn btn-primary" type="submit">Save outline</button><a class="btn" href="#/f">Return to synthesis</a><a class="btn" href="#/h">Write sections (H)</a></div>
+        ${o.history?.length ? `<p class="hint">${o.history.length} earlier outline version${o.history.length > 1 ? "s" : ""} kept.</p>` : ""}
+        <p><a href="#/f">Return to synthesis</a></p>
       </form>
+      ${ro ? stageControls(s, "G", "save-outline-btn", "#/h", "Write sections (H)") : `<div class="btn-row art-foot"><button class="btn" type="submit" form="outline-form">Save</button><button class="btn btn-primary" type="submit" form="outline-form" name="op" value="final">Save and finalize</button></div>`}
       <section aria-labelledby="rf-h" class="relevant"><h2 id="rf-h">Your findings and claims</h2>
         <p class="hint">Displayed for reference. The tutor does not compose an outline.</p>
         <ul>${[...s.findings.map((x) => x.id), ...s.claims.map((x) => x.id)].map((id) => `<li>${used.has(id) ? statusBadge("done", "In outline") : statusBadge("not-started", "Not used")} ${esc(store.recordLabel(id))}</li>`).join("")}</ul>
@@ -47,6 +51,16 @@ const g = {
   },
   actions: {
     "clear-flag": clearFlagAction,
+    "reopen-stage": reopenStage,
+    link: (el, ctx) => {
+      const id = document.getElementById(`lk-${el.dataset.sec}`).value; if (!id) return;
+      const sec = ctx.s.outline.sections.find((x) => x.id === el.dataset.sec);
+      store.track(sec, { findingIds: [...sec.findingIds, id] }); ctx.rerender();
+    },
+    unlink: (el, ctx) => {
+      const sec = ctx.s.outline.sections.find((x) => x.id === el.dataset.sec);
+      store.track(sec, { findingIds: sec.findingIds.filter((x) => x !== el.dataset.id) }); ctx.rerender();
+    },
     move: (el, ctx) => {
       const secs = ctx.s.outline.sections; const i = secs.findIndex((x) => x.id === el.dataset.id); const j = i + Number(el.dataset.dir);
       [secs[i], secs[j]] = [secs[j], secs[i]]; store.persist(); ctx.rerender();
@@ -54,9 +68,14 @@ const g = {
   },
   submits: {
     "save-outline": (d, form, ctx) => {
-      const o = ctx.s.outline; o.thesis = d.thesis;
-      o.sections.forEach((x) => { x.title = d[`title-${x.id}`]; x.function = d[`fn-${x.id}`]; x.budget = Number(d[`budget-${x.id}`]) || 0; });
-      dlg.say("G", "system", "Outline saved.");
+      const o = ctx.s.outline;
+      const snapshot = JSON.parse(JSON.stringify({ thesis: o.thesis, sections: o.sections.map(({ history, ...x }) => x) }));
+      const sections = o.sections.map((x) => ({ ...x, title: d[`title-${x.id}`], function: d[`fn-${x.id}`], budget: Number(d[`budget-${x.id}`]) || 0 }));
+      const changed = store.track(o, { thesis: d.thesis, sections });
+      if (changed) { o.history[o.history.length - 1].before = snapshot; }
+      const final = d.op === "final";
+      ctx.s.project.stageStatus.G = final ? "finalized" : "in-progress";
+      dlg.say("G", "system", `Outline saved${changed ? "; earlier version kept" : ""}${final ? " and finalized" : ""}.`);
       ctx.rerender();
     },
   },
@@ -84,6 +103,9 @@ const h = {
     const cur = store.current(d);
     const wc = store.wordCount(cur.text);
     const comments = s.comments.filter((c) => c.anchor.id === id);
+    const evIds = [...new Set(sec.findingIds.flatMap((f) => store.anyRecord(f)?.evidence || []))];
+    const matIds = new Set(evIds.map((e) => (/^X/.test(e) ? store.excerpt(e).materialId : e)).filter((e) => /^M/.test(e)));
+    const cites = s.bibliography.filter((b) => matIds.has(b.materialId));
     return `${stageHead("H", "Independent writing", "Write each section in your own words. Notes and selected sources are beside the editor. No AI drafting or paragraph completion.")}
       <nav class="subtabs" aria-label="Sections"><ul>${s.outline.sections.map((x) => `<li><a href="#/h/${x.id}" ${x.id === id ? 'aria-current="page"' : ""}>${x.id} ${esc(x.title)}</a></li>`).join("")}</ul></nav>
       <div class="write-grid">
@@ -102,7 +124,8 @@ const h = {
           <h2>Section plan</h2>
           <p><strong>Function:</strong> ${esc(sec.function)}</p>
           <h3>Findings</h3><ul class="ev-list">${sec.findingIds.map(evidenceChip).join("") || "<li class='hint'>None linked</li>"}</ul>
-          <h3>Evidence</h3><ul class="ev-list">${[...new Set(sec.findingIds.flatMap((f) => store.finding(f).evidence))].map(evidenceChip).join("") || "<li class='hint'>None linked</li>"}</ul>
+          <h3>Evidence</h3><ul class="ev-list">${evIds.map(evidenceChip).join("") || "<li class='hint'>None linked</li>"}</ul>
+          <h3>Citations</h3><ul class="plain">${cites.map((b) => `<li><cite>${esc(b.fields.author ? b.fields.author.split(",")[0] : "Unknown creator")}, ${esc(b.fields.title)}</cite>${b.fields.pages ? `, ${esc(b.fields.pages)}` : ""} ${b.issues.length ? statusBadge("flagged", "Check") : ""}</li>`).join("") || "<li class='hint'>None</li>"}</ul>
         </aside>
       </div>`;
   },
@@ -150,7 +173,7 @@ const i = {
       <h1>Editing</h1>
       <nav class="subtabs" aria-label="Editing substages"><ul>${I_TABS.map(([key, l]) => `<li><a href="#/i/${key}" ${k === key ? 'aria-current="page"' : ""}>${l}</a></li>`).join("")}</ul></nav>
       ${body}
-      <div class="btn-row art-foot"><button class="btn btn-primary" data-action="export">Export essay (.doc)</button><span class="hint">Export does not send a grade or any data to the course.</span></div>`;
+      <div class="btn-row art-foot"><button class="btn btn-primary" data-action="export">Export essay (demo .doc)</button><span class="hint">Includes word count and open warnings. Export does not send a grade or any data to the course.</span></div>`;
   },
   actions: {
     "es-accept": (el, ctx) => applySuggestion(ctx, el.dataset.id, "accepted"),
@@ -206,7 +229,7 @@ function i3({ s }) {
 
 function i4({ s }) {
   return `<p>Citations are built from verified or student-provided metadata. Missing details are flagged, never filled in.</p>
-    <div class="table-wrap"><table><caption>Bibliography check (${esc(s.assignment.citationStyle)})</caption>
+    <div class="table-wrap" tabindex="0"><table><caption>Bibliography check (${esc(s.assignment.citationStyle)})</caption>
       <thead><tr><th scope="col">Entry</th><th scope="col">Source record</th><th scope="col">Use</th><th scope="col">Issues</th></tr></thead>
       <tbody>${s.bibliography.map((b) => { const m = store.material(b.materialId); return `<tr>
         <td>${b.fields.author ? esc(b.fields.author) + ". " : '<span class="badge b-warn">' + icon("alert") + "Creator missing</span> "}<cite>${esc(b.fields.title)}</cite>${b.fields.container ? ". In " + esc(b.fields.container) : ""}${b.fields.pages ? ", " + esc(b.fields.pages) : ""}${b.fields.place ? ". " + esc(b.fields.place) : ""}${b.fields.publisher ? ": " + esc(b.fields.publisher) : ""}${b.fields.year ? ", " + esc(b.fields.year) : ""}.</td>

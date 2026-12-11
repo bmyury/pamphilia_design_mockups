@@ -1,13 +1,16 @@
 // One test per §22 acceptance scenario that the mockup demonstrates.
 import { test, expect } from "@playwright/test";
 
+// Web fonts are irrelevant to behavior and make load times network-dependent.
+test.beforeEach(async ({ page }) => { await page.route(/fonts\.(googleapis|gstatic)\.com/, (r) => r.abort()); });
+
 async function fresh(page, path = "app.html#/a") {
   await page.goto("index.html");
   await page.evaluate(() => localStorage.clear());
   await page.goto(path);
   await expect(page.locator("main#main")).toBeVisible();
 }
-const state = (page) => page.evaluate(() => JSON.parse(localStorage.getItem("pamphilia.demo.v1")));
+const state = (page) => page.evaluate(() => JSON.parse(localStorage.getItem("pamphilia.demo.v2")));
 const thread = (page) => page.locator(".thread");
 const drawerAct = (page, name) => page.locator("#panel-ai .drawer-acts").getByRole("button", { name });
 
@@ -60,6 +63,7 @@ test("05 verification is planned only for delegated tasks", async ({ page }) => 
   await fresh(page, "app.html#/d/d3");
   await expect(page.locator("fieldset.vplan")).toHaveCount(2);
   await page.goto("app.html#/d/d2");
+  await page.getByRole("button", { name: "Reopen to revise" }).click();
   await page.locator("#resp-P4").selectOption("review");
   await page.goto("app.html#/d/d3");
   await expect(page.locator("fieldset.vplan")).toHaveCount(2);
@@ -69,10 +73,12 @@ test("05 verification is planned only for delegated tasks", async ({ page }) => 
   await page.locator("#resp-P5").selectOption("ai");
   expect((await state(page)).procedures.find((p) => p.id === "P5").responsibility).toBe("student");
   await expect(thread(page)).toContainText("protected by your course policy");
+  await page.locator("#resp-P5").selectOption("shared");
+  expect((await state(page)).procedures.find((p) => p.id === "P5").responsibility).toBe("student");
   // AI self-check is not verification
   await page.goto("app.html#/d/d3");
   await page.locator("#vp-P2-accuracy").fill("Ask AI to double-check the dates");
-  await page.getByRole("button", { name: "Save verification plan" }).click();
+  await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect(page.getByRole("alert")).toContainText("Not independent verification");
 });
 
@@ -121,16 +127,26 @@ test("08 multiple custom classifications and person groups", async ({ page }) =>
   const s = await state(page);
   expect(s.assignments.find((a) => a.id === "AS5").categoryId).toBe("c5");
   await page.goto("app.html#/repository/groups");
-  await expect(page.getByRole("table", { name: /Comparative table/ })).toBeVisible();
+  await expect(page.getByRole("table", { name: /Comparative table/ })).toHaveCount(2);
+  // the same person record appears in both groups, with group-specific fields
+  await expect(page.locator("section.pgroup").nth(0)).toContainText("Unidentified artist");
+  await expect(page.locator("section.pgroup").nth(1)).toContainText("Unidentified artist");
+  await expect(page.locator("section.pgroup").nth(1)).toContainText("Poster artist");
+  await page.locator("#pg-n").fill("Authors in the course");
+  await page.getByLabel("Mikhail Zoshchenko").check();
+  await page.locator("#pg-f").fill("Genre");
+  await page.getByRole("button", { name: "Create group" }).click();
+  await expect(page.getByRole("table", { name: /Comparative table/ })).toHaveCount(3);
+  expect((await state(page)).persons.length).toBe(3); // no duplicate person records
 });
 
 test("09 missing value distinct from no", async ({ page }) => {
   await fresh(page, "app.html#/repository/groups");
-  const counts = page.getByRole("table", { name: /Counts/ });
+  const counts = page.getByRole("table", { name: "Counts: Medical training" });
   await expect(counts.locator("tbody td").nth(0)).toHaveText("1");
   await expect(counts.locator("tbody td").nth(1)).toHaveText("1");
   await expect(counts.locator("tbody td").nth(2)).toHaveText("1");
-  await expect(page.getByRole("table", { name: /Comparative/ })).toContainText("Not recorded");
+  await expect(page.getByRole("table", { name: /Comparative/ }).first()).toContainText("Not recorded");
 });
 
 test("10 synthesis grouping does not duplicate sources", async ({ page }) => {
@@ -152,9 +168,17 @@ test("11 claim review flags unsupported inference", async ({ page }) => {
   await page.locator('input[name="ev"][value="X2"]').check();
   await page.locator("#cl-t").fill("The comedy depends on how the narrator reports the bathhouse’s failing procedures as routine.");
   await page.getByRole("button", { name: "Save as new version" }).click();
-  await expect(page.locator(".review-note")).toContainText("Addressed by your revision");
-  await page.getByRole("button", { name: "Approve claim" }).click();
+  await expect(page.locator(".review-note")).toContainText("Unsupported inference"); // never auto-resolved
+  await drawerAct(page, "Review my claim").click();
+  await expect(thread(page).locator(".msg-ai").last()).toContainText("X2");
+  await page.getByRole("button", { name: "I have addressed this" }).click();
+  await expect(page.locator(".review-note")).toContainText("You marked this addressed");
+  // approval saves what is on screen
+  await page.locator("#cl-r").fill("Formal evidence X2 links the discrepancy to the narration.");
+  await page.getByRole("button", { name: "Save and approve claim" }).click();
   await expect(page.locator(".artifact-meta")).toContainText("Approved");
+  const c1 = (await state(page)).claims[0];
+  expect(c1.versions.at(-1).reasoning).toBe("Formal evidence X2 links the discrepancy to the narration.");
 });
 
 test("12 student writes the entire text", async ({ page }) => {
@@ -250,7 +274,22 @@ test("20 failed launch or revoked membership denies access", async ({ page }) =>
 
 test("21 export works without grade sync", async ({ page }) => {
   await fresh(page, "app.html#/i/i1");
-  const [download] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: "Export essay (.doc)" }).click()]);
+  const [download] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: "Export essay (demo .doc)" }).click()]);
   expect(download.suggestedFilename()).toBe("bathhouse-essay.doc");
   await expect(page.locator("#save-state")).toContainText("no grade sync");
+});
+
+test("extra: unsaved text survives a feedback request", async ({ page }) => {
+  await fresh(page, "app.html#/h/S5");
+  await page.locator("#draft-text").fill("My unsaved conclusion draft.");
+  await expect(page.locator("#save-state")).toContainText("Unsaved changes");
+  await drawerAct(page, "Ask for feedback").click();
+  await expect(page.locator("#draft-text")).toHaveValue("My unsaved conclusion draft.");
+});
+
+test("extra: free-text replies do not invent judgments", async ({ page }) => {
+  await fresh(page, "app.html#/b");
+  await page.locator("#composer-text").fill("Is Q2 too broad?");
+  await page.getByRole("button", { name: "Send" }).click();
+  await expect(thread(page).locator(".msg-ai").last()).toContainText("no reply prepared");
 });

@@ -17,7 +17,8 @@ export function evidenceChip(id) {
   if (r?.verification) status = statusBadge(r.verification.decision);
   else if (r?.status && /^FD/.test(id)) status = statusBadge(r.status);
   else if (r?.locator === null) status = statusBadge("missing", "Page not recorded");
-  const href = /^M/.test(id) ? `#/repository/materials/${id}` : /^X/.test(id) ? `#/repository/materials/${store.excerpt(id).materialId}` : /^FD/.test(id) ? `#/e/${store.finding(id).procedureIds[0]}` : "#/repository";
+  const href = /^M/.test(id) ? `#/repository/materials/${id}` : /^X/.test(id) ? `#/repository/materials/${store.excerpt(id).materialId}` : /^FD/.test(id) ? `#/e/${store.finding(id).procedureIds[0]}` : /^C\d/.test(id) ? `#/f/claim/${id}` : "#/repository";
+  if (/^C\d/.test(id) && r) status = statusBadge(r.status);
   return `<li class="ev"><a href="${href}">${esc(store.recordLabel(id))}</a> ${status}</li>`;
 }
 
@@ -37,6 +38,7 @@ const e = {
       { id: "e2", label: "E2 Contexts", run: () => dlg.say(key, "ai", S().E.E2, "tutor") },
       { id: "e3", label: "E3 Relate object and context", run: () => dlg.say(key, "ai", S().E.E3, "reviewer") },
       { id: "feedback", label: "Feedback on my findings", run: () => dlg.say(key, "ai", S().E.feedback, "reviewer") },
+      ...(isDelegated(store.procedure(ctx.route.sub || "P2")) ? [{ id: "delegate", label: "Delegate a task", run: () => dlg.say(key, "ai", `${S().E.delegate} Agreed scope from your plan: ${store.procedure(ctx.route.sub || "P2").split?.ai || "not specified"}.`, "research-assistant") }] : []),
     ];
   },
   render: ({ s, route }) => {
@@ -50,7 +52,7 @@ const e = {
         </ol></nav>
         <div class="e-main">
           <h1><span class="q-id">${p.id}</span> ${esc(p.title)}</h1>
-          <p class="hint">For ${p.questionIds.map((q) => `<span title="${esc(store.current(store.question(q)).text)}">${q}</span>`).join(", ")}: ${esc(store.current(store.question(p.questionIds[0])).text)}</p>
+          <p class="hint">For ${p.questionIds.join(", ") || "no question linked"}${store.question(p.questionIds[0]) ? `: ${esc(store.current(store.question(p.questionIds[0])).text)}` : ""}</p>
           <dl class="facts">
             <div><dt>Procedure</dt><dd>${esc(p.description)}</dd></div>
             <div><dt>Responsibility</dt><dd>${isDelegated(p) ? `${actorBadge("student")} ${esc(p.split?.student || "")}<br>${actorBadge("ai", "research-assistant")} ${esc(p.split?.ai || "")}` : actorBadge("student") + " Student independently"}</dd></div>
@@ -65,6 +67,14 @@ const e = {
             ${newFindingForm(p, s)}
           </section>
           ${s.unresolved.filter((u) => u.procedureId === p.id).length ? `<section aria-labelledby="un-h"><h2 id="un-h">Unresolved</h2><ul>${s.unresolved.filter((u) => u.procedureId === p.id).map((u) => `<li>${statusBadge("open")} ${esc(u.text)}</li>`).join("")}</ul></section>` : ""}
+          <section aria-labelledby="ans-h"><h2 id="ans-h">Answer the question in your own words</h2>
+            <p class="hint">When the procedures for a question are complete, answer it. The system organizes records; it does not compose the answer.</p>
+            ${p.questionIds.filter((q) => store.question(q)).map((qid) => { const q = store.question(qid); return `<form data-action="answer" data-qid="${qid}" class="answer">
+              <label for="ans-${qid}">${qid}: ${esc(store.current(q).text)}</label>
+              <textarea id="ans-${qid}" name="text" class="prose-input" rows="3">${esc(q.answer || "")}</textarea>
+              ${q.history?.length ? `<p class="hint">${q.history.length} earlier answer${q.history.length > 1 ? "s" : ""} kept.</p>` : ""}
+              <button class="btn" type="submit">Save answer</button></form>`; }).join("")}
+          </section>
           ${methodSlot("Stage E")}
         </div>
       </div>`;
@@ -89,7 +99,7 @@ const e = {
         return;
       }
       if (["verified", "partly"].includes(data.decision) && !data.accuracy.trim()) { err.textContent = "Describe the check you performed on the original source."; return; }
-      m.verification = { decision: data.decision, by: "student", at: store.now(), accuracy: data.accuracy, relevance: data.relevance, adequacy: data.adequacy };
+      store.track(m, { verification: { decision: data.decision, by: "student", at: store.now(), accuracy: data.accuracy, relevance: data.relevance, adequacy: data.adequacy } });
       dlg.say(key, "system", `${m.id} recorded as ${DECISIONS.find((x) => x[0] === data.decision)[1].toLowerCase()} by the student.`);
       if (data.decision !== "verified") dlg.say(key, "ai", S().E.sufficiency, "tutor");
       store.persist(); ctx.rerender();
@@ -105,10 +115,16 @@ const e = {
         status = "hypothesis";
         dlg.say(`E:${p.id}`, "system", `Saved as a hypothesis: ${weak.join(", ")} ${weak.length > 1 ? "are" : "is"} not verified, so the finding cannot be established on ${weak.length > 1 ? "them" : "it"}.`);
       }
-      const id = `FD${s.findings.length + 1}`;
+      const id = store.nextId(s.findings, "FD");
       s.findings.push({ id, procedureIds: [p.id], questionIds: p.questionIds, status, text: data.text.trim(), evidence: ev, limits: data.limits || null });
       store.persist(); ctx.rerender();
     },
+    "answer": (data, form, ctx) => {
+      const q = store.question(form.dataset.qid);
+      if (store.track(q, { answer: data.text.trim() || null })) dlg.say(`E:${ctx.route.sub || "P2"}`, "system", `Answer to ${q.id} saved.`);
+      ctx.rerender();
+    },
+    "revise-finding": (data, form, ctx) => reviseFinding(data, form, ctx, `E:${ctx.route.sub || "P2"}`),
   },
 };
 
@@ -157,7 +173,31 @@ function findingItem(f) {
     <p class="prose">${esc(f.text)}</p>
     <ul class="ev-list" aria-label="Evidence">${f.evidence.map(evidenceChip).join("")}</ul>
     ${f.limits ? `<p class="hint">Limits: ${esc(f.limits)}</p>` : ""}
+    ${f.history?.length ? `<p class="hint">${f.history.length} earlier version${f.history.length > 1 ? "s" : ""} kept.</p>` : ""}
+    <details><summary>Revise or recalibrate ${f.id}</summary>
+      <form data-action="revise-finding" data-id="${f.id}">
+        <div class="field"><label for="rf-${f.id}">Finding</label><textarea id="rf-${f.id}" name="text" class="prose-input" rows="2">${esc(f.text)}</textarea></div>
+        <div class="field"><label for="rs-${f.id}">Status</label><select id="rs-${f.id}" name="status">${[["established", "Established finding"], ["hypothesis", "Hypothesis"], ["open", "Unresolved question"]].map(([k, l]) => `<option value="${k}" ${f.status === k ? "selected" : ""}>${l}</option>`).join("")}</select></div>
+        <div class="field"><label for="rl-${f.id}">Limits</label><input id="rl-${f.id}" name="limits" type="text" value="${esc(f.limits || "")}"></div>
+        <p class="form-error" role="alert"></p>
+        <button class="btn" type="submit">Save finding</button>
+      </form></details>
   </li>`;
+}
+
+function reviseFinding(data, form, ctx, threadKey) {
+  const f = store.finding(form.dataset.id);
+  let status = data.status;
+  const weak = f.evidence.filter((id) => { const r = store.anyRecord(id); return r?.verification && r.verification.decision !== "verified"; });
+  if (status === "established" && weak.length) {
+    status = "hypothesis";
+    form.querySelector(".form-error").textContent = `${weak.join(", ")} not verified: kept as a hypothesis.`;
+  }
+  if (store.track(f, { text: data.text.trim(), status, limits: data.limits || null })) {
+    store.flagDownstream(f.id, `${f.id} revised.`);
+    dlg.say(threadKey, "system", `${f.id} saved (${status}). Earlier version kept.`);
+  }
+  ctx.rerender();
 }
 
 function newFindingForm(p, s) {
@@ -193,10 +233,18 @@ const f = {
       const key = `F:${ctx.route.item || "C1"}`;
       return [
         { id: "review", label: "Review my claim", run: ({ s }) => {
-          dlg.say(key, "ai", S().F.feedback, "reviewer");
+          // First review: the scripted §11 objection, recorded as an open note.
+          // Later reviews: a neutral second review naming the records actually selected.
+          // The note closes only when the student marks it addressed.
           s.reviewNotes = s.reviewNotes || [];
-          const id = `RN-${ctx.route.item || "C1"}`;
-          if (!s.reviewNotes.some((n) => n.id === id)) s.reviewNotes.push({ id, target: ctx.route.item || "C1", text: "Missing inferential step: the evidence establishes a discrepancy between norm and practice, but not its role in producing comedy. Which formal features connect them?", status: "open" });
+          const cid = ctx.route.item || "C1";
+          const id = `RN-${cid}`;
+          if (s.reviewNotes.some((n) => n.id === id)) {
+            dlg.say(key, "ai", dlg.fill(S().F.secondReview, { ids: store.claim(cid).evidence.join(", ") || "no evidence selected" }), "reviewer");
+            return;
+          }
+          dlg.say(key, "ai", S().F.feedback, "reviewer");
+          s.reviewNotes.push({ id, target: cid, text: "Missing inferential step: the evidence establishes a discrepancy between norm and practice, but not its role in producing comedy. Which formal features connect them?", status: "open" });
           store.persist();
         } },
         { id: "explain", label: "Explain claim criteria", run: () => dlg.say(key, "ai", S().F.explain, "tutor") },
@@ -214,10 +262,10 @@ const f = {
     "clear-flag": clearFlagAction,
     "remove-member": (el, ctx) => { const g = ctx.s.groups.find((x) => x.id === el.dataset.g); g.memberIds = g.memberIds.filter((m) => m !== el.dataset.m); store.persist(); ctx.rerender(); },
     "delete-group": (el, ctx) => { ctx.s.groups = ctx.s.groups.filter((x) => x.id !== el.dataset.g); store.persist(); ctx.rerender(); },
-    "approve-claim": (el, ctx) => { const c = store.claim(el.dataset.id); c.status = "approved"; dlg.say(`F:${c.id}`, "system", `${c.id} approved by the student (v${store.current(c).v}). Source verification status is unchanged.`); ctx.rerender(); },
-    "reopen-claim": (el, ctx) => { const c = store.claim(el.dataset.id); c.status = "under-review"; store.persist(); ctx.rerender(); },
+    "reopen-claim": (el, ctx) => { const c = store.claim(el.dataset.id); c.status = "reopened"; dlg.say(`F:${c.id}`, "system", `${c.id} reopened.`); ctx.rerender(); },
+    "note-addressed": (el, ctx) => { const n = ctx.s.reviewNotes.find((x) => x.id === el.dataset.id); n.status = "accepted"; dlg.say(`F:${n.target}`, "student", "I consider this point addressed."); ctx.rerender(); },
     "new-claim": (el, ctx) => {
-      const id = `C${ctx.s.claims.length + 1}`;
+      const id = store.nextId(ctx.s.claims, "C");
       ctx.s.claims.push({ id, status: "draft", evidence: [], counter: [], versions: [{ v: 1, author: "student", at: store.now(), text: "", reasoning: "" }], significance: "" });
       store.persist(); ctx.go(`#/f/claim/${id}`);
     },
@@ -228,10 +276,17 @@ const f = {
       if (data.member && !g.memberIds.includes(data.member)) g.memberIds.push(data.member);
       store.persist(); ctx.rerender();
     },
-    "memo": (data, form, ctx) => { ctx.s.groups.find((x) => x.id === form.dataset.g).memo = data.memo; store.persist(); ctx.rerender(); },
+    "memo": (data, form, ctx) => { store.track(ctx.s.groups.find((x) => x.id === form.dataset.g), { memo: data.memo }); store.persist(); ctx.rerender(); },
+    "revise-finding": (data, form, ctx) => reviseFinding(data, form, ctx, "F"),
+    "to-outline": (data, form, ctx) => {
+      const sec = ctx.s.outline.sections.find((x) => x.id === data.section);
+      if (!sec.findingIds.includes(form.dataset.id)) sec.findingIds.push(form.dataset.id);
+      dlg.say(`F:${form.dataset.id}`, "system", `${form.dataset.id} linked to outline section ${sec.id}. The outline is not rewritten.`);
+      ctx.rerender();
+    },
     "new-group": (data, form, ctx) => {
       if (!data.name.trim()) return;
-      ctx.s.groups.push({ id: `G${ctx.s.groups.length + 1}`, name: data.name.trim(), memberIds: [], memo: "" });
+      ctx.s.groups.push({ id: store.nextId(ctx.s.groups, "G"), name: data.name.trim(), memberIds: [], memo: "" });
       store.persist(); ctx.rerender();
     },
     "revise-claim": (data, form, ctx) => {
@@ -244,10 +299,15 @@ const f = {
         store.flagDownstream(c.id, `${c.id} revised.`);
       }
       c.evidence = ev; c.counter = counter; c.significance = data.significance || "";
-      if (c.status === "draft") c.status = "under-review";
-      const note = (ctx.s.reviewNotes || []).find((n) => n.target === c.id && n.status === "open");
-      if (note && ev.some((x) => /^X/.test(x))) { note.status = "accepted"; dlg.say(`F:${c.id}`, "ai", S().F.respond, "reviewer"); }
-      store.persist(); ctx.rerender();
+      const approve = data.op === "approve";
+      if (approve) {
+        c.status = "approved";
+        dlg.say(`F:${c.id}`, "system", `${c.id} approved by the student (v${store.current(c).v}, as shown on screen). Source verification status is unchanged.`);
+      } else {
+        if (c.status === "approved") c.status = "reopened";
+        dlg.say(`F:${c.id}`, "system", `${c.id} saved (v${store.current(c).v}).`);
+      }
+      ctx.rerender();
     },
   },
 };
@@ -263,7 +323,8 @@ function synthesisView({ s }) {
     <section aria-labelledby="cal-h">
       <h2 id="cal-h">Findings to calibrate</h2>
       <p class="hint">Scope, strength and relevance in words; no numerical certainty scores.</p>
-      <ul class="cal-list">${s.findings.map((x) => `<li><span class="q-id">${x.id}</span> ${statusBadge(x.status)} <span class="prose-sm">${esc(x.text)}</span>${x.limits ? ` <span class="hint">Limits: ${esc(x.limits)}</span>` : ""}</li>`).join("")}</ul>
+      <details class="cal" ${s.project.compact ? "" : "open"}><summary>${s.findings.length} findings${s.project.compact ? " (short-essay view: expand to review)" : ""}</summary>
+        <ul class="findings">${s.findings.map(findingItem).join("")}</ul></details>
     </section>
     <section aria-labelledby="grp-h">
       <h2 id="grp-h">Groups</h2>
@@ -274,7 +335,7 @@ function synthesisView({ s }) {
             ${memberOf(m).length > 1 ? `<span class="badge b-open">${icon("link")}Also in ${memberOf(m).filter((x) => x !== g.id).join(", ")}</span>` : ""}
             <button class="btn btn-quiet sm" data-action="remove-member" data-g="${g.id}" data-m="${m}">Remove<span class="visually-hidden"> ${m} from ${esc(g.name)}</span></button></li>`).join("")}</ul>
           <form class="inline-form" data-action="add-member" data-g="${g.id}">
-            <div class="field"><label for="am-${g.id}">Add a record</label><select id="am-${g.id}" name="member">${poolIds(s).filter((id) => !g.memberIds.includes(id)).map((id) => `<option value="${id}">${esc(store.recordLabel(id)).slice(0, 80)}</option>`).join("")}</select></div>
+            <div class="field"><label for="am-${g.id}">Add a record</label><select id="am-${g.id}" name="member">${poolIds(s).filter((id) => !g.memberIds.includes(id)).map((id) => `<option value="${id}">${esc(store.recordLabel(id).slice(0, 80))}</option>`).join("")}</select></div>
             <button class="btn" type="submit">Add</button>
           </form>
           <form data-action="memo" data-g="${g.id}" class="memo"><label for="memo-${g.id}">Memo (optional)</label><textarea id="memo-${g.id}" name="memo" rows="2">${esc(g.memo)}</textarea><button class="btn btn-quiet" type="submit">Save memo</button></form>
@@ -301,7 +362,7 @@ function claimView({ s, route }) {
     <h1>Claim ${c.id}</h1>
     <div class="artifact-meta">${statusBadge(c.status)} v${cur.v} ${actorBadge("student")} ${store.openFlags(c.id).length ? statusBadge("flagged") : ""}</div>
     ${flagList([c.id])}
-    ${notes.map((n) => `<aside class="review-note" aria-label="Reviewer note"><div class="msg-meta">${actorBadge("ai", "reviewer")} ${statusBadge(n.status === "open" ? "open" : "accepted", n.status === "open" ? "Unsupported inference" : "Addressed by your revision")}</div><p>${esc(n.text)}</p></aside>`).join("")}
+    ${notes.map((n) => `<aside class="review-note" aria-label="Reviewer note"><div class="msg-meta">${actorBadge("ai", "reviewer")} ${statusBadge(n.status === "open" ? "open" : "accepted", n.status === "open" ? "Unsupported inference" : "You marked this addressed")}</div><p>${esc(n.text)}</p>${n.status === "open" ? `<button class="btn btn-quiet sm" data-action="note-addressed" data-id="${n.id}">I have addressed this</button> <span class="hint">Or ask for another review after revising.</span>` : ""}</aside>`).join("")}
     <div class="claim-grid">
       <section aria-labelledby="ws-h" class="claim-set"><h2 id="ws-h">Working set</h2>
         <h3>Supporting</h3><ul class="ev-list">${c.evidence.map(evidenceChip).join("") || "<li class='hint'>None selected</li>"}</ul>
@@ -309,14 +370,15 @@ function claimView({ s, route }) {
       </section>
       <section aria-labelledby="cs-h" class="claim-text"><h2 id="cs-h">Claim and reasoning</h2>
         ${approved ? `<p class="prose artifact-text">${esc(cur.text)}</p><p class="prose-sm"><strong>Reasoning:</strong> ${esc(cur.reasoning)}</p>${c.significance ? `<p class="prose-sm"><strong>Significance:</strong> ${esc(c.significance)}</p>` : ""}
-            <div class="btn-row"><button class="btn" data-action="reopen-claim" data-id="${c.id}">Reopen</button><a class="btn btn-primary" href="#/g">Use in outline</a></div>`
+            <div class="btn-row"><button class="btn" data-action="reopen-claim" data-id="${c.id}">Reopen</button></div>
+            <form class="inline-form" data-action="to-outline" data-id="${c.id}"><div class="field"><label for="to-sec">Use in outline section</label><select id="to-sec" name="section">${s.outline.sections.map((x) => `<option value="${x.id}" ${x.findingIds.includes(c.id) ? "disabled" : ""}>${x.id} ${esc(x.title)}${x.findingIds.includes(c.id) ? " (linked)" : ""}</option>`).join("")}</select></div><button class="btn btn-primary" type="submit">Link to section</button></form>`
         : `<form data-action="revise-claim" data-id="${c.id}">
           <div class="field"><label for="cl-t">Your claim</label><textarea id="cl-t" name="text" class="prose-input" rows="3">${esc(cur.text)}</textarea></div>
-          <div class="field"><label for="cl-r">Reasoning that connects it to the evidence</label><textarea id="cl-r" name="reasoning" rows="3">${esc(cur.reasoning)}</textarea></div>
-          <fieldset class="checks scroll"><legend>Supporting evidence</legend>${pool.map((id) => `<label><input type="checkbox" name="ev" value="${id}" ${c.evidence.includes(id) ? "checked" : ""}> ${esc(store.recordLabel(id)).slice(0, 90)}</label>`).join("")}</fieldset>
-          <fieldset class="checks scroll"><legend>Conflicting evidence</legend>${pool.map((id) => `<label><input type="checkbox" name="counter" value="${id}" ${c.counter.includes(id) ? "checked" : ""}> ${esc(store.recordLabel(id)).slice(0, 90)}</label>`).join("")}</fieldset>
+          <div class="field"><label for="cl-r">Reasoning that connects it to the evidence</label><textarea id="cl-r" name="reasoning" class="prose-input" rows="3">${esc(cur.reasoning)}</textarea></div>
+          <fieldset class="checks scroll"><legend>Supporting evidence</legend>${pool.map((id) => `<label><input type="checkbox" name="ev" value="${id}" ${c.evidence.includes(id) ? "checked" : ""}> <span class="clamp">${esc(store.recordLabel(id))}</span></label>`).join("")}</fieldset>
+          <fieldset class="checks scroll"><legend>Conflicting evidence</legend>${pool.map((id) => `<label><input type="checkbox" name="counter" value="${id}" ${c.counter.includes(id) ? "checked" : ""}> <span class="clamp">${esc(store.recordLabel(id))}</span></label>`).join("")}</fieldset>
           <div class="field"><label for="cl-s">Broader significance (optional)</label><textarea id="cl-s" name="significance" rows="2">${esc(c.significance)}</textarea></div>
-          <div class="btn-row"><button class="btn" type="submit">Save as new version</button><button class="btn btn-primary" type="button" data-action="approve-claim" data-id="${c.id}">Approve claim</button></div>
+          <div class="btn-row"><button class="btn" type="submit" name="op" value="save">Save as new version</button><button class="btn btn-primary" type="submit" name="op" value="approve">Save and approve claim</button></div>
           <p class="hint">Approval and AI review are separate from source verification.</p>
         </form>`}
         ${c.versions.length > 1 ? `<details class="versions"><summary>Version history (${c.versions.length})</summary><ol>${c.versions.map((v) => `<li><span class="v">v${v.v}</span> <time datetime="${v.at}">${fmtDate(v.at)}</time><p class="prose">${esc(v.text)}</p></li>`).join("")}</ol></details>` : ""}

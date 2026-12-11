@@ -50,11 +50,26 @@ const repository = {
   submits: {
     "save-card": (data, form, ctx) => {
       const m = store.material(form.dataset.id);
-      IDENT.forEach(([k]) => { m.ident[k] = data[k]?.trim() || null; });
-      m.versions = (m.versions || 1) + 1; ctx.s.editing = null;
+      const ident = { ...m.ident }; IDENT.forEach(([k]) => { ident[k] = data[k]?.trim() || null; });
+      if (store.track(m, { ident })) m.versions = (m.versions || 1) + 1;
+      ctx.s.editing = null;
       store.persist(); ctx.rerender();
     },
     "add-note": (data, form, ctx) => { if (data.note.trim()) { store.material(form.dataset.id).annotations.push(data.note.trim()); store.persist(); ctx.rerender(); } },
+    "new-pgroup": (data, form, ctx) => {
+      if (!data.name.trim()) return;
+      const members = [...form.querySelectorAll('input[name="member"]:checked')].map((x) => x.value);
+      const id = store.nextId(ctx.s.personGroups, "GR");
+      ctx.s.personGroups.push({ id, name: data.name.trim(), memberIds: members, fields: data.fields.split(",").map((x) => x.trim()).filter(Boolean), methodNote: data.note || "" });
+      members.forEach((m) => store.person(m).groups.push(id));
+      store.persist(); ctx.rerender();
+    },
+    "add-relation": (data, form, ctx) => {
+      if (!data.other || !data.kind.trim()) return;
+      const p = store.person(form.dataset.id);
+      p.relations.push({ with: data.other, kind: data.kind.trim(), evidence: null, status: "unverified" });
+      store.persist(); ctx.rerender();
+    },
     "add-field": (data, form, ctx) => {
       const p = store.person(form.dataset.id);
       if (!data.name.trim()) return;
@@ -78,7 +93,13 @@ const repository = {
     },
     "assign": (data, form, ctx) => {
       if (!data.target || !data.category) return;
-      ctx.s.assignments.push({ id: `AS${ctx.s.assignments.length + 1}`, target: data.target, categoryId: data.category, author: "student", atRev: findCat(ctx.s, data.category).rev });
+      const sys = ctx.s.classifications.find((cs) => cs.categories.some((c) => c.id === data.category));
+      const isExcerpt = /^X/.test(data.target);
+      if ((sys.appliesTo === "excerpt") !== isExcerpt) {
+        dlg.say("repository", "system", `${sys.name} applies to ${sys.appliesTo === "excerpt" ? "fragments (excerpts)" : "whole records"}; ${data.target} is not one. Not assigned.`);
+        ctx.rerender(); return;
+      }
+      ctx.s.assignments.push({ id: store.nextId(ctx.s.assignments, "AS"), target: data.target, categoryId: data.category, author: "student", atRev: findCat(ctx.s, data.category).rev });
       store.persist(); ctx.rerender();
     },
   },
@@ -123,7 +144,8 @@ function materialCard(s, m) {
       ${editing ? `<form data-action="save-card" data-id="${m.id}" class="ident-form">${IDENT.map(([k, l]) => `<div class="field"><label for="id-${k}">${l}</label><input id="id-${k}" name="${k}" type="text" value="${esc(m.ident[k] || "")}"></div>`).join("")}
         <div class="btn-row"><button class="btn btn-primary" type="submit">Save card</button><button class="btn" type="button" data-action="cancel-edit">Cancel</button></div></form>`
       : `<dl class="facts small">${IDENT.map(([k, l]) => `<div><dt>${l}</dt><dd>${m.ident[k] ? esc(m.ident[k]) : '<span class="hint">Not recorded</span>'}</dd></div>`).join("")}<div><dt>Kind</dt><dd>${esc(m.kind)}</dd></div></dl>
-        <button class="btn" data-action="edit-card" data-id="${m.id}">Edit identification</button>`}
+        <button class="btn" data-action="edit-card" data-id="${m.id}">Edit identification</button>
+        ${m.history?.length ? `<details class="versions"><summary>Earlier identification (${m.history.length})</summary><ol>${m.history.map((h) => `<li><time datetime="${h.at}">${h.at.slice(0, 10)}</time> ${esc(Object.values(h.before.ident || h.before.verification || {}).filter(Boolean).join("; "))}</li>`).join("")}</ol></details>` : ""}`}
     </section>
     <section class="card-area"><h3>Material</h3>
       <p>${statusBadge(m.access.status)} ${esc(m.access.note)}</p>
@@ -162,7 +184,7 @@ function persons({ s, route }) {
       <section class="card-area"><h3>Name variants</h3><p>${p.variants.map(esc).join("; ") || '<span class="hint">None recorded</span>'}</p></section>
       <section class="card-area"><h3>Assertions</h3>
         <p class="hint">Each biographical assertion has its own evidence and status. Conflicting values coexist.</p>
-        <div class="table-wrap"><table><thead><tr><th scope="col">Field</th><th scope="col">Value</th><th scope="col">Evidence</th><th scope="col">Status</th></tr></thead>
+        <div class="table-wrap" tabindex="0"><table><thead><tr><th scope="col">Field</th><th scope="col">Value</th><th scope="col">Evidence</th><th scope="col">Status</th></tr></thead>
         <tbody>${Object.entries(byField).map(([field, as]) => as.map((a, i) => `<tr><th scope="row">${esc(field)}${as.length > 1 && i === 0 ? ` <span class="badge b-warn">${icon("alert")}${as.length} conflicting values kept</span>` : ""}</th><td>${esc(a.value)}</td><td>${a.evidence ? `<a href="#/repository/materials/${a.evidence}">${a.evidence}</a>` : statusBadge("missing", "No evidence linked")}</td><td>${statusBadge(a.status)} <span class="hint">${esc(a.note)}</span></td></tr>`).join("")).join("")}</tbody></table></div>
       </section>
       <section class="card-area"><h3>Researcher-defined fields</h3>
@@ -173,6 +195,13 @@ function persons({ s, route }) {
           <div class="field"><label for="nf-val">Value (leave empty if unknown)</label><input id="nf-val" name="value" type="text"></div>
           <button class="btn" type="submit">Add field</button>
         </form>
+      </section>
+      <section class="card-area"><h3>Relations to people and institutions</h3>
+        ${(p.relations || []).length ? `<ul class="plain">${p.relations.map((r) => `<li>${esc(r.kind)}: <a href="#/repository/persons/${r.with}">${esc(store.person(r.with)?.label || r.with)}</a> ${statusBadge(r.status)} ${r.evidence ? "" : statusBadge("missing", "No evidence linked")}</li>`).join("")}</ul>` : '<p class="hint">None recorded.</p>'}
+        <form class="inline-form" data-action="add-relation" data-id="${p.id}">
+          <div class="field"><label for="rel-o">Person</label><select id="rel-o" name="other">${s.persons.filter((x) => x.id !== p.id).map((x) => `<option value="${x.id}">${esc(x.label)}</option>`).join("")}</select></div>
+          <div class="field"><label for="rel-k">Relation</label><input id="rel-k" name="kind" type="text"></div>
+          <button class="btn" type="submit">Add relation</button></form>
       </section>
       <section class="card-area"><h3>Linked materials and groups</h3>
         <ul class="ev-list">${p.materialIds.map(evidenceChip).join("")}</ul>
@@ -189,24 +218,32 @@ function fieldValue(f) {
 }
 
 function groups({ s }) {
-  return s.personGroups.map((g) => {
+  return `<p class="hint">One person can belong to several groups, each with its own analytical fields. Groups use the same person records, not copies.</p>` + s.personGroups.map((g) => {
     const members = g.memberIds.map((id) => store.person(id));
     return `<section class="pgroup" aria-labelledby="pg-${g.id}">
       <h2 id="pg-${g.id}">${esc(g.name)}</h2>
       <p class="method-note"><strong>Method note.</strong> ${esc(g.methodNote)}</p>
-      <div class="table-wrap"><table><caption>Comparative table (${members.length} people; same records, not copies)</caption>
+      <div class="table-wrap" tabindex="0"><table><caption>Comparative table (${members.length} people; same records, not copies)</caption>
         <thead><tr><th scope="col">Person</th>${g.fields.map((f) => `<th scope="col">${esc(f)}</th>`).join("")}</tr></thead>
         <tbody>${members.map((p) => `<tr><th scope="row"><a href="#/repository/persons/${p.id}">${esc(p.label)}</a></th>${g.fields.map((f) => `<td>${fieldValue(p.fields[f])}</td>`).join("")}</tr>`).join("")}</tbody>
       </table></div>
       ${g.fields.map((f) => {
         const vals = members.map((p) => p.fields[f]);
-        const counts = { Yes: vals.filter((v) => v?.value === "Yes").length, No: vals.filter((v) => v?.value === "No").length, missing: vals.filter((v) => !v || v.kind === "missing" || v.value == null).length };
-        return `<table class="counts"><caption>Counts: ${esc(f)}</caption><thead><tr><th scope="col">Yes</th><th scope="col">No</th><th scope="col">Not recorded</th><th scope="col">Total</th></tr></thead>
-          <tbody><tr><td>${counts.Yes}</td><td>${counts.No}</td><td>${counts.missing}</td><td>${members.length}</td></tr></tbody></table>
+        const recorded = vals.filter((v) => v && v.kind !== "missing" && v.value != null).map((v) => v.value);
+        const values = [...new Set(recorded)].sort();
+        const missing = vals.length - recorded.length;
+        return `<table class="counts"><caption>Counts: ${esc(f)}</caption><thead><tr>${values.map((v) => `<th scope="col">${esc(v)}</th>`).join("")}<th scope="col">Not recorded</th><th scope="col">Total</th></tr></thead>
+          <tbody><tr>${values.map((v) => `<td>${recorded.filter((x) => x === v).length}</td>`).join("")}<td>${missing}</td><td>${members.length}</td></tr></tbody></table>
           <p class="hint">“Not recorded” is counted separately from a documented “No”.</p>`;
       }).join("")}
     </section>`;
-  }).join("");
+  }).join("") + `<section class="cls"><h2>New person group</h2>
+    <form data-action="new-pgroup">
+      <div class="field"><label for="pg-n">Name</label><input id="pg-n" name="name" type="text"></div>
+      <fieldset class="checks"><legend>Members</legend>${s.persons.map((p) => `<label><input type="checkbox" name="member" value="${p.id}"> ${esc(p.label)}</label>`).join("")}</fieldset>
+      <div class="field"><label for="pg-f">Group fields (comma-separated)</label><input id="pg-f" name="fields" type="text"></div>
+      <div class="field"><label for="pg-m">Method note: population, comparable evidence, missing information</label><input id="pg-m" name="note" type="text"></div>
+      <button class="btn" type="submit">Create group</button></form></section>`;
 }
 
 function classifications({ s }) {
@@ -231,7 +268,7 @@ function classifications({ s }) {
     </section>`).join("")}
     <section class="cls"><h2>Assign a category</h2>
       <form data-action="assign" class="inline-form">
-        <div class="field"><label for="as-t">Record or fragment</label><select id="as-t" name="target">${targets.map((t) => `<option value="${t}">${esc(store.recordLabel(t)).slice(0, 70)}</option>`).join("")}</select></div>
+        <div class="field"><label for="as-t">Record or fragment</label><select id="as-t" name="target">${targets.map((t) => `<option value="${t}">${esc(store.recordLabel(t).slice(0, 70))}</option>`).join("")}</select></div>
         <div class="field"><label for="as-c">Category</label><select id="as-c" name="category">${s.classifications.map((cs) => `<optgroup label="${esc(cs.name)}">${cs.categories.map((c) => `<option value="${c.id}">${esc(c.label)}</option>`).join("")}</optgroup>`).join("")}</select></div>
         <button class="btn" type="submit">Assign</button></form>
     </section>

@@ -28,13 +28,13 @@ function header(s) {
 }
 
 function dashboard(s) {
-  const openVerif = s.materials.filter((m) => m.verification && ["pending", "unverified"].includes(m.verification.decision)).length + s.unresolved.length;
+  const openVerif = s.materials.filter((m) => m.verification && ["pending", "unverified", "partly"].includes(m.verification.decision)).length;
   const openComments = s.comments.filter((c) => c.status !== "resolved").length;
   const stageName = (k) => STAGES.find((x) => x.key === k)?.name || k;
   const curStage = Object.entries(s.project.stageStatus).filter(([, v]) => v !== "finalized" && v !== "not-started")[0]?.[0] || "I";
   return `<h1>${esc(s.assignment.title)}</h1>
     <p class="hint">Progress signals describe workflow state, not the quality of a student’s thinking. No grades, AI-detection scores or participation metrics are computed.</p>
-    <div class="table-wrap"><table class="roster"><caption>Students in this assignment</caption>
+    <div class="table-wrap" tabindex="0"><table class="roster"><caption>Students in this assignment</caption>
       <thead><tr><th scope="col">Student</th><th scope="col">Current stage</th><th scope="col">Open verification issues</th><th scope="col">Open comment threads</th><th scope="col"><span class="visually-hidden">Actions</span></th></tr></thead>
       <tbody>${ROSTER.map((r) => r.live
         ? `<tr><th scope="row">${esc(r.label)}</th><td>${curStage}: ${stageName(curStage)}</td><td>${openVerif}</td><td>${openComments}</td><td><a class="btn" href="#process">Open project</a></td></tr>`
@@ -60,7 +60,10 @@ function setup(s) {
       </fieldset>
       <fieldset><legend>AI use</legend>
         <div class="field"><label for="pa">Permitted uses (one per line)</label><textarea id="pa" name="permittedAI" rows="5">${esc(a.permittedAI.join("\n"))}</textarea></div>
-        <div class="field"><label for="pr">Prohibited uses and non-delegable tasks (one per line)</label><textarea id="pr" name="prohibitedAI" rows="4">${esc(a.prohibitedAI.join("\n"))}</textarea></div>
+        <div class="field"><label for="pr">Prohibited uses (one per line)</label><textarea id="pr" name="prohibitedAI" rows="4">${esc(a.prohibitedAI.join("\n"))}</textarea></div>
+        <fieldset class="checks"><legend>Non-delegable procedures in Student A’s plan</legend>
+          ${s.procedures.map((p) => `<label><input type="checkbox" name="protect" value="${p.id}" ${p.protected ? "checked" : ""}> ${p.id} ${esc(p.title)}</label>`).join("")}
+          <p class="hint">Students can still use AI review on these; they cannot share or delegate them.</p></fieldset>
       </fieldset>
       <fieldset><legend>Requirements</legend>
         <div class="grid-2">
@@ -89,6 +92,11 @@ function events(s) {
   s.drafts.forEach((d) => d.versions.forEach((v) => ev.push({ at: v.at, kind: "version", stage: "H", ref: d.id, actor: v.author, text: `${d.id} v${v.v}${v.note ? ` (${v.note})` : ""}: ${v.text}`, anchor: { type: "draft", id: d.id, version: v.v, quote: v.text.split(". ")[0] } })));
   s.materials.filter((m) => m.verification?.at).forEach((m) => ev.push({ at: m.verification.at, kind: "verification", stage: "E", ref: m.id, actor: "student", text: `${m.id} recorded as ${m.verification.decision}. ${m.verification.accuracy || ""}`, anchor: { type: "verification", id: m.id, version: 1, quote: `${m.id}: ${m.verification.decision}` } }));
   s.aiOperations.forEach((o) => ev.push({ at: o.at, kind: "delegated", stage: "E", ref: o.procedureId, actor: "ai", mode: o.mode, text: `Delegated task ${o.id}: ${o.instruction}`, anchor: { type: "procedure", id: o.procedureId, version: 1, quote: o.instruction.slice(0, 90) } }));
+  s.findings.forEach((f) => ev.push({ at: (f.history?.at(-1)?.at) || "2027-01-30T12:00:00Z", kind: "finding", stage: "E", ref: f.id, actor: "student", text: `${f.id} (${f.status}): ${f.text}${f.history?.length ? ` [${f.history.length} earlier version(s)]` : ""}`, anchor: { type: "finding", id: f.id, version: (f.history?.length || 0) + 1, quote: f.text.slice(0, 90) } }));
+  s.foundations.activities.forEach((a) => ev.push({ at: a.history?.at(-1)?.at || "2027-01-21T12:00:00Z", kind: "output", stage: "C", ref: "C", actor: "student", text: `Foundation note, ${a.title}: ${a.text}`, anchor: { type: "foundation", id: "C", version: (a.history?.length || 0) + 1, quote: a.text.slice(0, 90) } }));
+  s.procedures.forEach((p) => ev.push({ at: p.history?.at(-1)?.at || "2027-01-22T12:00:00Z", kind: "output", stage: "D", ref: p.id, actor: "student", text: `Plan ${p.id} (${p.responsibility}${p.protected ? ", protected" : ""}): ${p.title}. ${p.description}`, anchor: { type: "procedure", id: p.id, version: (p.history?.length || 0) + 1, quote: p.title } }));
+  ev.push({ at: s.outline.history?.at(-1)?.at || "2027-01-31T12:00:00Z", kind: "output", stage: "G", ref: "G", actor: "student", text: `Outline: ${s.outline.thesis} Sections: ${s.outline.sections.map((x) => `${x.id} ${x.title}`).join("; ")}`, anchor: { type: "outline", id: "G", version: (s.outline.history?.length || 0) + 1, quote: s.outline.thesis.slice(0, 90) } });
+  s.groups.forEach((g) => ev.push({ at: g.history?.at(-1)?.at || "2027-01-29T12:00:00Z", kind: "output", stage: "F", ref: g.id, actor: "student", text: `Group ${g.name}: ${g.memberIds.join(", ")}${g.memo ? `. Memo: ${g.memo}` : ""}`, anchor: { type: "group", id: g.id, version: 1, quote: g.name } }));
   s.editSuggestions.filter((e) => e.status !== "pending").forEach((e) => ev.push({ at: store.current(store.draft(e.sectionId)).at, kind: "edit", stage: "I", ref: e.sectionId, actor: "student", text: `Editor suggestion ${e.id} ${e.status}.`, anchor: { type: "draft", id: e.sectionId, version: store.current(store.draft(e.sectionId)).v, quote: e.original } }));
   return ev.sort((a, b) => a.at.localeCompare(b.at));
 }
@@ -105,7 +113,7 @@ function process(s) {
         <option value="stage" ${filter.kind === "stage" ? "selected" : ""}>By stage</option>
         <option value="ref" ${filter.kind === "ref" ? "selected" : ""}>By question, procedure, source or section</option>
         <option value="type" ${filter.kind === "type" ? "selected" : ""}>By event type</option></select></div>
-      <div class="field"><label for="fv">Value</label><select id="fv" name="value">${(filter.kind === "stage" ? STAGES.filter((x) => x.key !== "setup").map((x) => x.key) : filter.kind === "ref" ? refs : filter.kind === "type" ? ["dialogue", "version", "verification", "delegated", "edit"] : [""]).map((v) => `<option ${filter.value === v ? "selected" : ""}>${esc(v)}</option>`).join("")}</select></div>
+      <div class="field"><label for="fv">Value</label><select id="fv" name="value">${(filter.kind === "stage" ? STAGES.filter((x) => x.key !== "setup").map((x) => x.key) : filter.kind === "ref" ? refs : filter.kind === "type" ? ["dialogue", "version", "output", "finding", "verification", "delegated", "edit"] : [""]).map((v) => `<option ${filter.value === v ? "selected" : ""}>${esc(v)}</option>`).join("")}</select></div>
       <button class="btn" type="submit">Apply</button>
     </form>
     <p>${list.length} of ${all.length} events.</p>
@@ -113,7 +121,7 @@ function process(s) {
       <div class="msg-meta"><time datetime="${e.at}">${fmtDate(e.at)}</time> ${actorBadge(e.actor === "system" ? "system" : e.actor, e.mode)} <span class="badge b-open">${esc(e.kind)}</span> <span class="q-id">${esc(e.ref)}</span></div>
       <p class="ev-text">${esc(e.text)}</p>
       <button class="btn btn-quiet sm" data-comment="${i}">Comment on this<span class="visually-hidden"> event</span></button>
-      ${commenting === `${filter.kind}:${filter.value}:${i}` ? commentForm(i) : ""}
+      ${commenting === `${filter.kind}:${filter.value}:${i}` ? commentForm(i, e) : ""}
     </li>`).join("")}</ol>
     <section aria-labelledby="cmh"><h2 id="cmh">Comment threads</h2>${s.comments.map(commentView).join("")}</section>
     <section aria-labelledby="dr-h"><h2 id="dr-h">Current draft (read-only)</h2>
@@ -121,8 +129,10 @@ function process(s) {
     </section>`;
 }
 
-function commentForm(i) {
-  return `<form class="comment-form" data-idx="${i}"><label for="cf-${i}">Your comment</label><textarea id="cf-${i}" name="text" rows="2"></textarea><div class="btn-row"><button class="btn btn-primary" type="submit">Post comment</button></div></form>`;
+function commentForm(i, ev) {
+  return `<form class="comment-form" data-idx="${i}">
+    ${ev?.anchor.type === "draft" ? `<label for="cq-${i}">Passage to anchor (copy the exact words)</label><textarea id="cq-${i}" name="quote" rows="2">${esc(ev.anchor.quote)}</textarea><p class="form-error" role="alert"></p>` : ""}
+    <label for="cf-${i}">Your comment</label><textarea id="cf-${i}" name="text" rows="2"></textarea><div class="btn-row"><button class="btn btn-primary" type="submit">Post comment</button></div></form>`;
 }
 
 function commentView(c) {
@@ -167,6 +177,8 @@ root.addEventListener("submit", (e) => {
     a.permittedAI = d.get("permittedAI").split("\n").map((x) => x.trim()).filter(Boolean);
     a.prohibitedAI = d.get("prohibitedAI").split("\n").map((x) => x.trim()).filter(Boolean);
     a.wordLimit = Number(d.get("wordLimit")) || a.wordLimit; a.citationStyle = d.get("citationStyle"); a.deadline = d.get("deadline");
+    const prot = d.getAll("protect");
+    s.procedures.forEach((p) => { p.protected = prot.includes(p.id); if (p.protected && !p.protectedReason) p.protectedReason = "Set by instructor"; });
     a.guidanceLevel = d.get("guidanceLevel"); a.sourceRequirements = d.get("sourceRequirements"); a.submission = d.get("submission"); a.supervision = d.get("supervision");
     store.persist(); render(); document.getElementById("setup-status").textContent = "Saved. Students see the new settings on their next action.";
     return;
@@ -176,7 +188,14 @@ root.addEventListener("submit", (e) => {
     const all = events(s);
     const list = all.filter((x) => filter.kind === "all" || (filter.kind === "stage" && x.stage === filter.value) || (filter.kind === "ref" && x.ref === filter.value) || (filter.kind === "type" && x.kind === filter.value));
     const ev = list[Number(e.target.dataset.idx)];
-    s.comments.push({ id: `CM${s.comments.length + 1}`, author: "instructor", at: store.now(), anchor: ev.anchor, text, status: "open", replies: [] });
+    const anchor = { ...ev.anchor };
+    const quote = new FormData(e.target).get("quote");
+    if (quote != null) {
+      const v = store.draft(anchor.id).versions.find((x) => x.v === anchor.version);
+      if (!v.text.includes(quote.trim())) { e.target.querySelector(".form-error").textContent = "That passage is not in this version. Copy the exact words."; return; }
+      anchor.quote = quote.trim();
+    }
+    s.comments.push({ id: store.nextId(s.comments, "CM"), author: "instructor", at: store.now(), anchor, text, status: "open", replies: [] });
     commenting = null; store.persist(); render();
   }
 });
