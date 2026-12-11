@@ -1,0 +1,14 @@
+{
+  "name": "pamphilia-mockup-tests",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "playwright test",
+    "validate": "html-validate ../*.html"
+  },
+  "devDependencies": {
+    "@axe-core/playwright": "^4.10.0",
+    "@playwright/test": "^1.49.0",
+    "html-validate": "^9.0.0"
+  }
+}

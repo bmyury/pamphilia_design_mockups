@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Phase II extension points: Pamphilia (demo)</title>
+  <link rel="stylesheet" href="assets/css/tokens.css">
+  <link rel="stylesheet" href="assets/css/base.css">
+  <link rel="stylesheet" href="assets/css/site.css">
+  <script type="module" src="assets/js/site.js"></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+  <header class="site-header" id="site-header"><a class="wordmark" href="index.html">Pamphilia</a></header>
+  <main id="main" class="page">
+    <h1>Phase II: method packages</h1>
+    <p class="demo-note">Nothing on this page is built. Phase I is complete without these modules (§21). The mockup shows only where a package would attach, so that Phase I records need no re-entry later.</p>
+
+    <section aria-labelledby="where-h">
+      <h2 id="where-h">Where a package attaches</h2>
+      <p>A package is called from Stage C, D or E and returns results to the existing cards, claims and synthesis. There is no separate Research Paths interface; method combinations live in the instructions used to review the plan.</p>
+      <div class="plug">
+        <div class="plug-C"><strong>C · Foundations</strong><p>Method-specific criteria for literature, concepts, methods and corpus design. Phase I: general review in the same four activities.</p></div>
+        <div class="plug-D"><strong>D · Operational plan</strong><p>Typical procedures, delegation and verification boundaries for the method. Phase I: general procedural review.</p></div>
+        <div class="plug-E"><strong>E · Research</strong><p>Specialized guidance, record schemas and tools. Phase I: general analysis and evidence reasoning.</p></div>
+      </div>
+      <p class="hint">In the researcher workspace each of these stages shows a “Method package: none loaded” slot at the same position.</p>
+    </section>
+
+    <section aria-labelledby="cand-h">
+      <h2 id="cand-h">Candidate specialist tutors (17)</h2>
+      <p class="hint">The number is not a delivery commitment. Wave numbers are the proposed order for discussion, not a schedule.</p>
+      <div class="fam"><h3>Research Foundations</h3><ul class="tutor-list"><li class="tutor">Literature Review <span class="wave">Wave 2</span></li><li class="tutor">Conceptual Framework <span class="wave">Wave 2</span></li><li class="tutor">Methodological Design <span class="wave">Wave 2</span></li><li class="tutor">Research Material Selection and Corpus Design <span class="wave">Wave 2</span></li></ul></div>
+      <div class="fam"><h3>Literary and artistic analysis</h3><ul class="tutor-list"><li class="tutor">Literary Analysis <span class="wave">Wave 1</span></li><li class="tutor">Visual Art Analysis <span class="wave">Wave 3</span></li><li class="tutor">Performing Arts Analysis <span class="wave">Wave 3</span></li><li class="tutor">Film Analysis <span class="wave">Wave 3</span></li></ul></div>
+      <div class="fam"><h3>Cultural inquiry</h3><ul class="tutor-list"><li class="tutor">Historical and Cultural Annotation <span class="wave">Wave 1</span></li><li class="tutor">Intertextual and Intermedial Analysis <span class="wave">Wave 1</span></li><li class="tutor">Cultural Circulation, Reception and Transfer <span class="wave">Wave 2</span></li><li class="tutor">Discourse Analysis <span class="wave">Wave 2</span></li><li class="tutor">Comparative Inquiry <span class="wave">Wave 2</span></li></ul></div>
+      <div class="fam"><h3>Historical research</h3><ul class="tutor-list"><li class="tutor">Source Criticism and Provenance Research <span class="wave">Wave 1</span></li><li class="tutor">History of Concepts and Historical Semantics <span class="wave">Wave 2</span></li></ul></div>
+      <div class="fam"><h3>Qualitative empirical research</h3><ul class="tutor-list"><li class="tutor">Interview-Based Research <span class="wave">Wave 3</span></li><li class="tutor">Ethnographic Research and Observation <span class="wave">Wave 3</span></li></ul></div>
+      <p>Not separate tutors: historical reconstruction (claim building in F; source evaluation in Source Criticism), archival research (guidance in material selection), biography and prosopography (repository infrastructure), oral history (guidance within interviews). No mixed-methods, writing, statistical, survey or experimental module.</p>
+    </section>
+
+    <section aria-labelledby="manifest">
+      <h2 id="manifest">Module manifest (interface contract)</h2>
+      <p>Fields required by §21. Values are an illustrative example for the first Wave 1 candidate; nothing here is validated.</p>
+<pre><code>{
+  "methodId": "literary-analysis",
+  "version": "0.0.0-unvalidated",
+  "operationTypes": ["foundations.method", "plan.procedure-review", "research.object-analysis"],
+  "requiredContext": ["principalQuestion", "intermediateQuestions", "selectedExcerpts", "procedure"],
+  "allowedToolActions": ["review", "explain", "example-on-other-material"],
+  "recordSchema": { "observation": ["excerptId", "aspect", "note"], "finding": "core" },
+  "guidanceIds": ["lit.close-reading.v0", "lit.narration.v0"],
+  "rubricIds": ["lit.observation-vs-interpretation.v0"],
+  "testFixtures": ["fixtures/literary/strong-needs-no-change.json", "fixtures/literary/unsupported-inference.json"],
+  "featureFlag": "pkg_literary_analysis"
+}</code></pre>
+      <p class="hint">Before release each package passes the §21 validation gate: epistemic purpose, traditions, procedures, evidence, products, criteria, common errors, examples, dialogue scenarios, delegation and verification boundaries, transitions, tools; reviewed by a qualified specialist. If no package loads, the general Phase I feedback remains.</p>
+    </section>
+
+    <section aria-labelledby="data-h">
+      <h2 id="data-h">Phase I data a package reuses</h2>
+      <p>Question, Procedure, Material, Excerpt, Person, Classification, Finding, Claim, Group, Outline, Draft, Comment, Dialogue and AI operation records (§20). The demo stores these in <code>data/project.json</code> with stable IDs, so a package writes to the same records instead of creating copies.</p>
+    </section>
+  </main>
+</body>
+</html>

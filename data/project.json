@@ -1,0 +1,359 @@
+{
+  "schemaVersion": 1,
+  "demoNotice": "Fictional demo data. Student text, observations, AI results and verification decisions are illustrations of interface states, not an interpretation of the story. Records marked 'demo placeholder' do not describe real catalog items.",
+  "tenant": { "id": "t-demo", "name": "Demo University (fictional)" },
+  "course": {
+    "id": "c-soviet-body",
+    "title": "Making the Soviet Body: Health, Gender, and Everyday Conduct",
+    "session": "Week 3: Hygiene and the Scale of Backwardness",
+    "instructor": { "id": "u-instructor", "label": "Instructor (demo)" }
+  },
+  "assignment": {
+    "id": "as-w3",
+    "title": "Week 3 research essay",
+    "instructions": "Write a short research essay on one assigned primary source from Week 3, using the assigned scholarship and visual materials. Identify a research problem, plan your procedures, and verify any AI-assisted research.",
+    "questionMode": "student",
+    "fixedQuestion": "How does “The Bathhouse” represent the gap between Soviet hygienic norms and everyday practice?",
+    "wordLimit": 550,
+    "citationStyle": "Chicago notes and bibliography",
+    "academicLevel": "Undergraduate",
+    "deadline": "2027-02-12",
+    "requiredStages": ["A", "B", "D", "E", "G", "H", "I"],
+    "optionalStages": ["C", "F"],
+    "checkpoints": [],
+    "supervision": "formative",
+    "guidanceLevel": "standard",
+    "permittedAI": [
+      "Explain methods and give examples on other material",
+      "Review student contributions on request",
+      "Locate additional contextual sources within a student-defined scope",
+      "Organize student-defined observations",
+      "Local language suggestions on student prose, approved one by one"
+    ],
+    "prohibitedAI": [
+      "Selecting passages in assigned or previously studied readings",
+      "Interpreting the story",
+      "Writing or rewriting essay prose",
+      "Generating bibliography metadata that was not verified"
+    ],
+    "sourceRequirements": "Use at least two assigned readings; cite page numbers.",
+    "submission": "Export DOCX and upload to the course assignment.",
+    "visibilityNotice": "This is a course project. Your instructor can see its full dialogue, versions, delegated tasks and verification decisions. Your personal projects stay private."
+  },
+  "project": {
+    "id": "pr-bathhouse",
+    "title": "Hygiene and comedy in Zoshchenko’s “The Bathhouse”",
+    "mode": "course",
+    "owner": { "id": "u-student-a", "label": "Student A (fictional)" },
+    "compact": true,
+    "stageStatus": {
+      "setup": "finalized", "A": "finalized", "B": "finalized", "C": "finalized", "D": "finalized",
+      "E": "in-progress", "F": "in-progress", "G": "finalized", "H": "in-progress", "I": "not-started"
+    }
+  },
+  "files": [
+    { "id": "fl1", "name": "week3-essay-assignment.pdf", "status": "uploaded", "readable": true, "note": "Text extracted; available to the tutor." },
+    { "id": "fl2", "name": "bathhouse-excerpts.txt", "status": "uploaded", "readable": true, "note": "Student-typed excerpts with page numbers." },
+    { "id": "fl3", "name": "Starks, The Body Soviet, ch. 2", "status": "named", "readable": false, "note": "Named by the student. No file uploaded; the tutor has not read it." },
+    { "id": "fl4", "name": "Pollock, Without the Banya We Would Perish, ch. 5", "status": "named", "readable": false, "note": "Named by the student. No file uploaded; the tutor has not read it." }
+  ],
+  "questions": [
+    {
+      "id": "PQ", "kind": "principal", "status": "finalized", "fixed": false,
+      "versions": [
+        { "v": 1, "author": "student", "at": "2027-01-20T10:02:00Z", "text": "What role does the Soviet project of hygienic education play in the production of comedy in Zoshchenko’s “The Bathhouse”?" }
+      ]
+    },
+    { "id": "Q1", "kind": "intermediate", "dependsOn": [], "status": "finalized", "versions": [ { "v": 1, "author": "student", "at": "2027-01-20T10:30:00Z", "text": "What ideas about personal hygiene and its social significance were promoted in Soviet culture in the 1920s?" } ] },
+    { "id": "Q2", "kind": "intermediate", "dependsOn": ["Q1"], "status": "finalized", "versions": [ { "v": 1, "author": "student", "at": "2027-01-20T10:31:00Z", "text": "Which of these ideas and associated practices are relevant to the situations depicted in the story?" } ] },
+    { "id": "Q3", "kind": "intermediate", "dependsOn": ["Q1", "Q2"], "status": "finalized", "versions": [ { "v": 1, "author": "student", "at": "2027-01-20T10:32:00Z", "text": "What discrepancies emerge between normative ideas and the everyday practices represented in the story?" } ] },
+    { "id": "Q4", "kind": "intermediate", "dependsOn": ["Q3"], "status": "finalized", "versions": [ { "v": 1, "author": "student", "at": "2027-01-20T10:33:00Z", "text": "How are these discrepancies articulated through the literary form of the story?" } ] },
+    { "id": "Q5", "kind": "intermediate", "dependsOn": ["Q3", "Q4"], "status": "finalized", "versions": [ { "v": 1, "author": "student", "at": "2027-01-20T10:34:00Z", "text": "How do these discrepancies contribute to comedy, and what becomes the object of comic representation?" } ] }
+  ],
+  "foundations": {
+    "scenario": "work",
+    "activities": [
+      { "id": "lit", "title": "Literature", "status": "finalized", "text": "Assigned scholarship covers the 1920s hygiene campaign (Starks, Pollock). I need from it the promoted norms and the state’s role, not a full review. Gradskova and Michaels are outside my question’s scope." },
+      { "id": "concepts", "title": "Conceptual basis", "status": "finalized", "text": "Two working distinctions: norm vs everyday practice; what the story shows vs how the narrator tells it. No theory of comedy imposed yet; I will revisit after close reading." },
+      { "id": "methods", "title": "Methodological basis", "status": "finalized", "text": "Close reading of narration and episode structure, compared with promoted norms reconstructed from readings and posters." },
+      { "id": "material", "title": "Material selection", "status": "finalized", "text": "The story; Starks and Pollock chapters; posters studied in class; possibly 2–3 additional 1920s posters on bathing if the class set has gaps." }
+    ]
+  },
+  "procedures": [
+    {
+      "id": "P1", "questionIds": ["Q1"], "title": "Select familiar materials",
+      "description": "Reread Starks and Pollock; independently locate pertinent passages and select posters studied in class.",
+      "responsibility": "student", "split": null,
+      "existing": "Starks ch. 2 and Pollock ch. 5 read for class; four class posters on cleanliness.",
+      "gap": null, "dependsOn": [], "status": "done", "verification": null, "materialIds": ["M2", "M3", "M6"]
+    },
+    {
+      "id": "P2", "questionIds": ["Q1"], "title": "Supplement material if needed",
+      "description": "Identify gaps; specify 2–3 additional 1920s posters on public bathing or cleanliness; reconstruct norms from evidence.",
+      "responsibility": "shared", "split": { "student": "Identify gaps, define scope, reconstruct norms from evidence.", "ai": "Locate candidate posters with provenance and dates." },
+      "existing": "Class posters address personal cleanliness but not public bathhouses.",
+      "gap": "No poster in the class set on public bathing. 2–3 dated examples from the 1920s would be enough.",
+      "dependsOn": ["P1"], "status": "verifying",
+      "verification": {
+        "accuracy": "Open the original catalog record; check title, creator, date and holding institution.",
+        "relevance": "Check that the poster addresses public bathing or bathhouse conduct and dates from the 1920s.",
+        "adequacy": "Decide whether the posters add evidence that the class set lacks; stop at 2–3."
+      },
+      "materialIds": ["M8", "M9", "M10"]
+    },
+    {
+      "id": "P3", "questionIds": ["Q2"], "title": "Connect practices to episodes",
+      "description": "Reread story; locate relevant passages in Pollock; identify details requiring context and decide what additional evidence is needed.",
+      "responsibility": "shared", "split": { "student": "Reread story, locate passages, decide what context is needed.", "ai": "If necessary, locate 1–2 additional historical accounts." },
+      "existing": "Pollock ch. 5 on 1920s bathhouses.",
+      "gap": "Conditional: only if Pollock does not cover the episode details.",
+      "dependsOn": ["P1"], "status": "done",
+      "verification": {
+        "accuracy": "Check the original text, dates and locations of any account found.",
+        "relevance": "Check applicability to the specific episodes; a later account cannot establish a 1925 practice.",
+        "adequacy": "Stop when each episode detail has one contemporaneous source or is recorded as unresolved."
+      },
+      "aiUsed": false,
+      "materialIds": ["M1", "M3"]
+    },
+    { "id": "P4", "questionIds": ["Q3"], "title": "Compare norms and practices", "description": "Identify and interpret significant discrepancies, distinguishing incidental details.", "responsibility": "student", "split": null, "existing": null, "gap": null, "dependsOn": ["P2", "P3"], "status": "done", "verification": null, "materialIds": ["M1"] },
+    { "id": "P5", "questionIds": ["Q4"], "title": "Close reading", "description": "Choose analytical parameters; analyze narrative form, language, and relevant literary devices; select textual evidence.", "responsibility": "student", "split": null, "existing": null, "gap": null, "dependsOn": ["P4"], "status": "done", "verification": null, "materialIds": ["M1"] },
+    { "id": "P6", "questionIds": ["Q5"], "title": "Interpret comedy and synthesize", "description": "Examine comic effects, object of comedy, and relation to historical context; answer principal question.", "responsibility": "student", "split": null, "existing": null, "gap": null, "dependsOn": ["P4", "P5"], "status": "in-progress", "verification": null, "materialIds": ["M1"] }
+  ],
+  "aiOperations": [
+    {
+      "id": "AO1", "procedureId": "P2", "mode": "research-assistant", "instructionVersion": "ra-search-v0.3",
+      "instruction": "Locate 2–3 Soviet posters from the 1920s on public bathing or bathhouse conduct. Return provenance, date and holding institution for each. Say which records you opened.",
+      "inputRefs": ["P2", "M6"], "model": "demo (no model called)", "at": "2027-01-24T14:10:00Z",
+      "summary": "Three candidates returned. I opened one catalog record (A). B’s record gives a 1930s date. C’s record could not be opened, so I have not consulted it.",
+      "results": ["M8", "M9", "M10"]
+    }
+  ],
+  "materials": [
+    {
+      "id": "M1", "kind": "Primary source (short story)", "role": "assigned",
+      "ident": { "title": "The Bathhouse", "creator": "Mikhail Zoshchenko", "date": "1925", "language": "English translation (original Russian)", "edition": "In Nervous People and Other Satires, 131–34. Bloomington: Indiana University Press, 1963.", "identifier": null, "location": "soviethistory.msu.edu" },
+      "access": { "status": "link-recorded", "url": "https://soviethistory.msu.edu/1924/workers-clubs/workers-clubs-texts/zoshchenkos-bathhouse/", "upload": "bathhouse-excerpts.txt", "note": "Link recorded; the tutor has not read the page. Student excerpts uploaded." },
+      "excerptIds": ["X1", "X2", "X3"],
+      "work": { "done": "Read twice; three excerpts recorded.", "remaining": "Page numbers for X2 and X3.", "unresolved": "Which translation choices affect the comic tone?", "needed": "Compare a second translation if available.", "connections": "Posters on public bathing (M8)." },
+      "annotations": ["Narration is first person and colloquial; note how the narrator explains procedures."],
+      "versions": 2
+    },
+    {
+      "id": "M2", "kind": "Scholarship (book chapter)", "role": "assigned",
+      "ident": { "title": "The State: Diagnosing, Monitoring, and Disciplining", "creator": "Tricia Starks", "date": "2008", "language": "English", "edition": "In The Body Soviet: Propaganda, Hygiene, and the Revolutionary State, 37–69. Madison: University of Wisconsin Press.", "identifier": null, "location": null },
+      "access": { "status": "named", "url": null, "upload": null, "note": "Named by the student. Not uploaded; the tutor has not read it." },
+      "excerptIds": ["X4"],
+      "work": { "done": "Chapter read for class; notes on state campaigns.", "remaining": "Narrow page reference for X4.", "unresolved": null, "needed": null, "connections": "Pollock ch. 5." },
+      "annotations": [], "versions": 1
+    },
+    {
+      "id": "M3", "kind": "Scholarship (book chapter)", "role": "assigned",
+      "ident": { "title": "Either Socialism Will Defeat the Louse or the Louse Will Defeat Socialism", "creator": "Ethan Pollock", "date": "2019", "language": "English", "edition": "In Without the Banya We Would Perish: A History of the Russian Bathhouse, 119–56. New York: Oxford University Press.", "identifier": null, "location": null },
+      "access": { "status": "named", "url": null, "upload": null, "note": "Named by the student. Not uploaded; the tutor has not read it." },
+      "excerptIds": ["X5"],
+      "work": { "done": "Chapter read for class.", "remaining": null, "unresolved": "Does the chapter discuss bathhouse administration specifically?", "needed": null, "connections": "Story episodes (M1)." },
+      "annotations": [], "versions": 1
+    },
+    {
+      "id": "M4", "kind": "Scholarship (book chapter)", "role": "assigned",
+      "ident": { "title": "Informing Change: ‘Total Hopelessness’ of the Past and the ‘Bright Future’ of the ‘Woman of the East’ in Soviet Pamphlets", "creator": "Yulia Gradskova", "date": "2018", "language": "English", "edition": "In Soviet Politics of Emancipation of Ethnic Minority Woman: Natsionalka, 67–81. Cham: Palgrave Macmillan.", "identifier": null, "location": null },
+      "access": { "status": "named", "url": null, "upload": null, "note": "Assigned reading; not selected for this question." },
+      "excerptIds": [], "work": { "done": "Read for class.", "remaining": null, "unresolved": null, "needed": null, "connections": null }, "annotations": [], "versions": 1
+    },
+    {
+      "id": "M5", "kind": "Scholarship (book chapter)", "role": "supplementary",
+      "ident": { "title": "Medical Propaganda and Cultural Revolution", "creator": "Paula A. Michaels", "date": "2003", "language": "English", "edition": "In Curative Powers: Medicine and Empire in Stalin’s Central Asia, 46–72. Pittsburgh: University of Pittsburgh Press.", "identifier": null, "location": null },
+      "access": { "status": "named", "url": null, "upload": null, "note": "Supplementary reading for graduate students; not selected." },
+      "excerptIds": [], "work": { "done": null, "remaining": null, "unresolved": null, "needed": null, "connections": null }, "annotations": [], "versions": 1
+    },
+    {
+      "id": "M6", "kind": "Visual collection", "role": "assigned",
+      "ident": { "title": "Soviet Posters", "creator": "TriCollege Libraries Digital Collections, Swarthmore College Peace Collection", "date": null, "language": "Russian", "edition": null, "identifier": null, "location": "digitalcollections.tricolib.brynmawr.edu" },
+      "access": { "status": "link-recorded", "url": "https://digitalcollections.tricolib.brynmawr.edu/collections/soviet-posters", "upload": null, "note": "Link recorded; the tutor has not read the page." },
+      "excerptIds": [], "work": { "done": "Four posters selected in class.", "remaining": null, "unresolved": null, "needed": "Posters on public bathing (see P2).", "connections": null }, "annotations": [], "versions": 1
+    },
+    {
+      "id": "M7", "kind": "Course handout", "role": "assigned",
+      "ident": { "title": "Soviet Health and Hygiene Posters: Selected Online Corpus, 1919–1988", "creator": "Course handout", "date": null, "language": "English", "edition": null, "identifier": null, "location": null },
+      "access": { "status": "named", "url": null, "upload": null, "note": "Course handout; not uploaded." },
+      "excerptIds": [], "work": { "done": null, "remaining": null, "unresolved": null, "needed": null, "connections": null }, "annotations": [], "versions": 1
+    },
+    {
+      "id": "M8", "kind": "Poster (demo placeholder)", "role": "ai-candidate", "aiOperation": "AO1",
+      "ident": { "title": "Demo candidate A: poster on public bathing", "creator": null, "date": "1926 (per catalog record)", "language": "Russian", "edition": null, "identifier": "demo placeholder", "location": "Holding institution recorded in catalog (demo placeholder)" },
+      "access": { "status": "consulted", "url": null, "upload": null, "note": "AI opened the catalog record. Student checked it on 25 Jan." },
+      "verification": { "decision": "verified", "by": "student", "at": "2027-01-25T09:00:00Z", "accuracy": "Opened the catalog record: title, date (1926) and institution match the AI summary.", "relevance": "Shows a public bath with conduct rules; fits Q1.", "adequacy": "One poster on public bathing; enough with class set for Q1." },
+      "excerptIds": [], "work": { "done": "Verified.", "remaining": null, "unresolved": null, "needed": null, "connections": "Story episodes on bathhouse procedures (X2)." }, "annotations": [], "versions": 1
+    },
+    {
+      "id": "M9", "kind": "Poster (demo placeholder)", "role": "ai-candidate", "aiOperation": "AO1",
+      "ident": { "title": "Demo candidate B: poster on cleanliness", "creator": null, "date": "1930s (per catalog record)", "language": "Russian", "edition": null, "identifier": "demo placeholder", "location": null },
+      "access": { "status": "consulted", "url": null, "upload": null, "note": "AI opened the catalog record." },
+      "verification": { "decision": "irrelevant", "by": "student", "at": "2027-01-25T09:10:00Z", "accuracy": "Record exists.", "relevance": "Later period; cannot establish a 1925 norm.", "adequacy": "Not used." },
+      "excerptIds": [], "work": { "done": "Discarded as out of period.", "remaining": null, "unresolved": null, "needed": null, "connections": null }, "annotations": [], "versions": 1
+    },
+    {
+      "id": "M10", "kind": "Poster (demo placeholder)", "role": "ai-candidate", "aiOperation": "AO1",
+      "ident": { "title": "Demo candidate C: poster title as suggested by AI", "creator": null, "date": null, "language": null, "edition": null, "identifier": null, "location": null },
+      "access": { "status": "suggested", "url": null, "upload": null, "note": "Suggested by AI. Catalog record not opened by AI; not accessible to the student." },
+      "verification": { "decision": "pending", "by": null, "at": null, "accuracy": null, "relevance": null, "adequacy": null },
+      "excerptIds": [], "work": { "done": null, "remaining": "Locate an accessible record or record the gap.", "unresolved": "Existence and date not established.", "needed": null, "connections": null }, "annotations": [], "versions": 1
+    }
+  ],
+  "excerpts": [
+    { "id": "X1", "materialId": "M1", "locator": "p. 131", "note": "The narrator opens by comparing bathhouses abroad, as he has heard of them, with the local one.", "author": "student" },
+    { "id": "X2", "materialId": "M1", "locator": null, "note": "Numbered tags for clothes; the undressed narrator has nowhere to keep them.", "author": "student" },
+    { "id": "X3", "materialId": "M1", "locator": null, "note": "Shortage of washing basins in the bathhouse.", "author": "student" },
+    { "id": "X4", "materialId": "M2", "locator": "pp. 37–69 (to narrow)", "note": "Hygiene presented as a state project of diagnosis, monitoring and discipline (student reading notes).", "author": "student" },
+    { "id": "X5", "materialId": "M3", "locator": "pp. 119–56 (to narrow)", "note": "1920s campaigns tied bathing to building socialism (student reading notes).", "author": "student" }
+  ],
+  "classifications": [
+    {
+      "id": "CS1", "name": "Hygiene domain", "appliesTo": "excerpt", "rule": "What area of hygienic practice the passage concerns.",
+      "categories": [
+        { "id": "c1", "label": "Personal cleanliness", "definition": "Washing, grooming, the body.", "rev": 1 },
+        { "id": "c2", "label": "Public bathing", "definition": "Bathhouses, their organization and conduct.", "rev": 1 },
+        { "id": "c3", "label": "Clothing and laundry", "definition": "Garments, their care and storage.", "rev": 1 }
+      ]
+    },
+    {
+      "id": "CS2", "name": "Comic mechanism (provisional)", "appliesTo": "excerpt", "rule": "How the passage produces a comic effect, as I currently read it.",
+      "categories": [
+        { "id": "c4", "label": "Norm–practice discrepancy", "definition": "A promoted norm meets a practice that contradicts it.", "rev": 1 },
+        { "id": "c5", "label": "Procedural absurdity", "definition": "A rule followed to a point where it defeats its purpose.", "rev": 1 },
+        { "id": "c6", "label": "Narrator’s voice", "definition": "Effect produced by how the narrator explains events.", "rev": 1 }
+      ]
+    }
+  ],
+  "assignments": [
+    { "id": "AS1", "target": "X1", "categoryId": "c2", "author": "student", "atRev": 1 },
+    { "id": "AS2", "target": "X1", "categoryId": "c6", "author": "student", "atRev": 1 },
+    { "id": "AS3", "target": "X2", "categoryId": "c2", "author": "student", "atRev": 1 },
+    { "id": "AS4", "target": "X2", "categoryId": "c3", "author": "student", "atRev": 1 },
+    { "id": "AS5", "target": "X2", "categoryId": "c5", "author": "student", "atRev": 1 },
+    { "id": "AS6", "target": "X3", "categoryId": "c2", "author": "student", "atRev": 1 },
+    { "id": "AS7", "target": "X3", "categoryId": "c4", "author": "student", "atRev": 1 }
+  ],
+  "persons": [
+    {
+      "id": "PE1", "label": "Mikhail Zoshchenko", "variants": ["Mikhail Zoščenko", "Михаил Зощенко"],
+      "assertions": [
+        { "id": "PA1", "field": "Birth year", "value": "1894", "evidence": null, "status": "unverified", "note": "Demo assertion. Evidence not yet linked." },
+        { "id": "PA2", "field": "Birth year", "value": "1895", "evidence": null, "status": "unverified", "note": "Demo assertion. A second recorded date; both kept until evidence decides." },
+        { "id": "PA3", "field": "Role", "value": "Author of “The Bathhouse”", "evidence": "M1", "status": "verified", "note": "From the edition record." }
+      ],
+      "fields": { "Medical training": { "value": "No", "kind": "documented", "evidence": null, "note": "Demo: recorded as a documented ‘no’, evidence still to link." } },
+      "materialIds": ["M1"], "relations": [], "groups": ["GR1"]
+    },
+    {
+      "id": "PE2", "label": "Nikolai Semashko", "variants": ["N. A. Semashko", "Николай Семашко"],
+      "assertions": [
+        { "id": "PA4", "field": "Position", "value": "People’s Commissar of Health, 1918–1930", "evidence": "M2", "status": "unverified", "note": "From student reading notes on Starks; page to add." }
+      ],
+      "fields": { "Medical training": { "value": "Yes", "kind": "documented", "evidence": "M2", "note": "Physician. Student reading notes; page to add." } },
+      "materialIds": ["M2"], "relations": [], "groups": ["GR1"]
+    },
+    {
+      "id": "PE3", "label": "Unidentified artist of demo candidate A", "variants": [],
+      "assertions": [
+        { "id": "PA5", "field": "Identity", "value": "Not established", "evidence": "M8", "status": "open", "note": "Catalog record gives no creator." }
+      ],
+      "fields": { "Medical training": { "value": null, "kind": "missing", "evidence": null, "note": "No information." } },
+      "materialIds": ["M8"], "relations": [], "groups": ["GR1"]
+    }
+  ],
+  "personGroups": [
+    {
+      "id": "GR1", "name": "People named in my materials", "memberIds": ["PE1", "PE2", "PE3"], "fields": ["Medical training"],
+      "methodNote": "Define the population before counting. Evidence for each person comes from different kinds of material, so counts describe my records, not the period. Missing information is not a ‘no’."
+    }
+  ],
+  "findings": [
+    { "id": "FD1", "procedureIds": ["P1"], "questionIds": ["Q1"], "status": "established", "text": "The assigned scholarship presents 1920s hygiene as a state campaign that tied personal cleanliness to building socialism.", "evidence": ["X4", "X5"], "limits": "Based on two chapters and class notes; page references to narrow." },
+    { "id": "FD2", "procedureIds": ["P2"], "questionIds": ["Q1"], "status": "established", "text": "Public bathing was among the promoted norms in the mid-1920s (one verified poster, demo candidate A).", "evidence": ["M8"], "limits": "One poster. Candidate C unresolved." },
+    { "id": "FD3", "procedureIds": ["P3"], "questionIds": ["Q2"], "status": "established", "text": "The episodes concern the bathhouse’s procedures (tags, basins) more than the bather’s own habits.", "evidence": ["X2", "X3", "X5"], "limits": "Page numbers for X2, X3 missing." },
+    { "id": "FD4", "procedureIds": ["P4"], "questionIds": ["Q3"], "status": "established", "text": "The story sets promoted bathing norms against a bathhouse whose working procedures defeat them.", "evidence": ["FD1", "FD2", "FD3"], "limits": null },
+    { "id": "FD5", "procedureIds": ["P5"], "questionIds": ["Q4"], "status": "hypothesis", "text": "The narrator explains each failure as if it were normal procedure.", "evidence": ["X1", "X2"], "limits": "Need more passages; check translation." }
+  ],
+  "unresolved": [
+    { "id": "U1", "text": "Existence and date of demo candidate C (AI-suggested poster) are not established.", "procedureId": "P2" },
+    { "id": "U2", "text": "Whether 1920s posters addressed bathhouse administration as well as bathers.", "procedureId": "P2" }
+  ],
+  "groups": [
+    { "id": "G1", "name": "Norm against procedure", "memberIds": ["FD1", "FD3", "FD4", "X2", "M8"], "memo": "Brings the campaign and the bathhouse’s rules together; the comedy may sit in the rules, not in the bather." },
+    { "id": "G2", "name": "How the narrator tells it", "memberIds": ["X1", "FD4", "FD5"], "memo": "" }
+  ],
+  "claims": [
+    {
+      "id": "C1", "status": "under-review",
+      "evidence": ["FD1", "FD4", "M8"], "counter": [],
+      "versions": [
+        { "v": 1, "author": "student", "at": "2027-01-28T11:00:00Z", "text": "The comedy in “The Bathhouse” arises from discrepancies between Soviet hygienic norms and practices.", "reasoning": "The campaign promoted bathing (FD1, M8); the bathhouse in the story fails at it (FD4)." }
+      ],
+      "significance": ""
+    }
+  ],
+  "outline": {
+    "thesis": "The story’s comedy comes less from unhygienic people than from a bathhouse whose own procedures defeat the hygiene it exists to serve, narrated as if this were normal.",
+    "status": "finalized",
+    "sections": [
+      { "id": "S1", "title": "Introduction", "function": "Pose the question; state the answer.", "findingIds": [], "budget": 80 },
+      { "id": "S2", "title": "What the campaign promoted", "function": "Establish the norms the story presupposes.", "findingIds": ["FD1", "FD2"], "budget": 120 },
+      { "id": "S3", "title": "The bathhouse’s procedures", "function": "Show how the episodes turn on procedure, not habit.", "findingIds": ["FD3", "FD4"], "budget": 130 },
+      { "id": "S4", "title": "Narrating failure as routine", "function": "Show how narration makes the discrepancy comic.", "findingIds": ["FD5"], "budget": 140 },
+      { "id": "S5", "title": "Conclusion", "function": "Answer the principal question; state limits.", "findingIds": [], "budget": 80 }
+    ]
+  },
+  "drafts": [
+    { "id": "S1", "status": "finalized", "versions": [ { "v": 1, "author": "student", "at": "2027-02-01T09:00:00Z", "text": "Zoshchenko’s “The Bathhouse” (1925) appeared while Soviet health campaigns were teaching citizens to wash, to bathe in public baths, and to see cleanliness as a civic duty. This essay asks what role that project of hygienic education plays in the story’s comedy. I argue that the comedy does not come mainly from dirty or ignorant bathers. It comes from a bathhouse whose own procedures defeat the hygiene it exists to serve, and from a narrator who reports this as if it were normal." } ] },
+    { "id": "S2", "status": "finalized", "versions": [ { "v": 1, "author": "student", "at": "2027-02-01T09:40:00Z", "text": "Historians of the period describe hygiene as a state project rather than a private habit. Starks shows how health propaganda diagnosed, monitored and disciplined the population, and Pollock traces how 1920s campaigns presented the public bath as part of building socialism. Posters studied in class make the same point visually: cleanliness appears as a duty to the collective. A poster from 1926 that I located and checked shows a public bath with rules of conduct displayed on its walls. Taken together, these sources describe the norm the story presupposes: going to the bathhouse is a modern, civic act, and the bathhouse is the institution that makes it possible." } ] },
+    { "id": "S3", "status": "in-progress", "versions": [
+      { "v": 1, "author": "student", "at": "2027-02-02T10:00:00Z", "text": "In the story the trouble is not that people refuse to wash. The bathhouse gives out numbered tags for clothes, but the undressed bather has nowhere to keep them. There are not enough basins, so bathers compete for them. Each problem is caused by the institution and not the individual. The tags show this best because they are a rule meant to protect the bather that ends up making his visit harder. This is the opposite of what the posters promise." },
+      { "v": 2, "author": "student", "at": "2027-02-04T16:20:00Z", "text": "In the story the trouble is not that people refuse to wash. The bathhouse gives out numbered tags for clothes, but the undressed bather has nowhere to keep them [page to add]. There are not enough basins, so bathers compete for them [page to add]. Each problem is caused by the institution and not by the individual. The tags show this most clearly: a rule meant to protect the bather’s property ends up making his visit harder. The posters promise an orderly public bath; the story shows the order itself producing disorder." }
+    ] },
+    { "id": "S4", "status": "in-progress", "versions": [ { "v": 1, "author": "student", "at": "2027-02-05T11:00:00Z", "text": "The narrator never protests. He opens by comparing what he has heard of bathhouses abroad with the one at home, and from then on he explains each failure as if it were simply how things are done. Because he accepts the procedures, the reader sees their absurdity more sharply. In my reading the object of the comedy is therefore double. It is the institution, which fails at its declared purpose, and it is also the narrator’s willingness to treat that failure as routine. I still need more passages to show that this pattern holds across the whole story and not only in the opening." } ] },
+    { "id": "S5", "status": "draft", "versions": [ { "v": 1, "author": "student", "at": "2027-02-05T12:00:00Z", "text": "The project of hygienic education matters to the story because it supplies the norm against which the bathhouse fails. The comedy is produced where that norm meets an institution that cannot meet it, told by a narrator who does not notice the gap. My evidence is limited to one translation, three passages and a small set of posters, and two page references are still missing. A fuller study would compare translations and look at other stories from the same years." } ] }
+  ],
+  "bibliography": [
+    { "id": "B1", "materialId": "M1", "cited": true, "fields": { "author": "Zoshchenko, Mikhail", "title": "The Bathhouse", "container": "Nervous People and Other Satires", "pages": "131–34", "place": "Bloomington", "publisher": "Indiana University Press", "year": "1963" }, "issues": [] },
+    { "id": "B2", "materialId": "M2", "cited": true, "fields": { "author": "Starks, Tricia", "title": "The State: Diagnosing, Monitoring, and Disciplining", "container": "The Body Soviet: Propaganda, Hygiene, and the Revolutionary State", "pages": "37–69", "place": "Madison", "publisher": "University of Wisconsin Press", "year": "2008" }, "issues": ["In-text citation in S2 has no page number."] },
+    { "id": "B3", "materialId": "M3", "cited": true, "fields": { "author": "Pollock, Ethan", "title": "Either Socialism Will Defeat the Louse or the Louse Will Defeat Socialism", "container": "Without the Banya We Would Perish: A History of the Russian Bathhouse", "pages": "119–56", "place": "New York", "publisher": "Oxford University Press", "year": "2019" }, "issues": ["In-text citation in S2 has no page number."] },
+    { "id": "B4", "materialId": "M8", "cited": true, "fields": { "author": null, "title": "Demo candidate A: poster on public bathing", "container": null, "pages": null, "place": null, "publisher": null, "year": "1926" }, "issues": ["Creator missing in catalog record: record as ‘unknown artist’ only after you check the original.", "Holding institution and identifier must be copied from the catalog record you opened."] },
+    { "id": "B5", "materialId": "M6", "cited": false, "fields": { "author": null, "title": "Soviet Posters", "container": "TriCollege Libraries Digital Collections, Swarthmore College Peace Collection", "pages": null, "place": null, "publisher": null, "year": null }, "issues": ["Consulted but not cited. Keep or remove according to the assignment."] }
+  ],
+  "editSuggestions": [
+    { "id": "ES1", "sectionId": "S3", "original": "Each problem is caused by the institution and not by the individual.", "suggested": "Each problem originates in the institution, not the individual.", "reason": "Shorter; parallel structure.", "status": "pending" },
+    { "id": "ES2", "sectionId": "S4", "original": "In my reading the object of the comedy is therefore double.", "suggested": "In my reading, the comedy therefore has two objects.", "reason": "Clearer subject; comma after introductory phrase.", "status": "pending" }
+  ],
+  "comments": [
+    {
+      "id": "CM1", "author": "instructor", "at": "2027-02-03T08:30:00Z",
+      "anchor": { "type": "draft", "id": "S3", "version": 1, "quote": "The tags show this best because they are a rule meant to protect the bather that ends up making his visit harder." },
+      "text": "Good observation. Which page? And is “protect the bather” your reading or the story’s stated purpose of the tags?",
+      "status": "open",
+      "replies": [ { "author": "student", "at": "2027-02-04T16:25:00Z", "text": "My reading. I revised the sentence to say ‘property’ and marked the missing page." } ]
+    },
+    {
+      "id": "CM2", "author": "instructor", "at": "2027-01-26T13:00:00Z",
+      "anchor": { "type": "procedure", "id": "P2", "version": 1, "quote": "Demo candidate C: not accessible" },
+      "text": "Good that you left C unresolved instead of citing it.",
+      "status": "resolved", "replies": []
+    }
+  ],
+  "flags": [],
+  "dialogue": {
+    "A": [
+      { "actor": "student", "text": "I want to write about Soviet hygiene in Zoshchenko.", "at": "2027-01-20T09:50:00Z" },
+      { "actor": "ai", "mode": "tutor", "text": "That is a topic. Are you interested in what the story tells us about hygienic practices, or in how those practices contribute to its literary effects? What would you like to establish about the relationship?", "at": "2027-01-20T09:50:10Z" },
+      { "actor": "student", "text": "What role does the Soviet project of hygienic education play in the production of comedy in ‘The Bathhouse’?", "at": "2027-01-20T10:01:00Z" },
+      { "actor": "ai", "mode": "tutor", "text": "Would you like feedback on this formulation or to save it and begin breaking it down?", "at": "2027-01-20T10:01:05Z" },
+      { "actor": "system", "text": "Principal question saved as v1 without feedback.", "at": "2027-01-20T10:02:00Z" }
+    ],
+    "E:P2": [
+      { "actor": "student", "text": "Delegate P2 search: 2–3 Soviet posters from the 1920s on public bathing, with provenance and dates.", "at": "2027-01-24T14:09:00Z" },
+      { "actor": "ai", "mode": "research-assistant", "text": "Three candidates returned. I opened one catalog record (A). B’s record gives a 1930s date. C’s record could not be opened, so I have not consulted it. Treat all three as candidates until you check the originals.", "at": "2027-01-24T14:10:00Z", "opId": "AO1" },
+      { "actor": "ai", "mode": "tutor", "text": "Your verification plan says: open the original catalog record and check title, creator, date and institution. Please check the original source. Does it actually support the claim? What makes it relevant here?", "at": "2027-01-24T14:10:05Z" }
+    ]
+  }
+}

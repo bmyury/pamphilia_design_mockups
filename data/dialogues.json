@@ -1,0 +1,109 @@
+{
+  "_source": "Tutor wording quoted or adapted from Pamphilia specification v0.4, sections 4–13. Scripted; no model is called.",
+  "setup": {
+    "open": "What are you investigating? You can upload the assignment or tell me about the work or material you have chosen.",
+    "explain": "I only need what it takes to start: the assignment or topic, the object you will analyze, and any question your instructor supplied. I can read uploaded files; materials you only name stay marked as named, not read.",
+    "feedback": "Your setup lists two readable files and two named readings. I have not read the named readings, so I will not describe their content. Would you like to begin Stage A?",
+    "respond": "Noted. You can add or change materials at any time."
+  },
+  "A": {
+    "open": "What would you like to find out about your chosen material? Formulate a question that your essay will answer.",
+    "fixedOpen": "Your assignment supplies this question, and your instructor has fixed it. You do not need to reformulate it. Would you like to begin breaking it down in Stage B?",
+    "explain": "A topic names a subject. A research problem names a relationship, problem or uncertainty about that subject. A question asks what you want to establish about it, so that evidence can distinguish between possible answers.",
+    "example": "On different material: “Moscow metro stations” is a topic. “How did station decoration present the metro as a public good in the 1930s?” is a question; architectural records and press coverage could help answer it.",
+    "feedback": "The question names a specific object (one story) and a relationship (hygienic education → comedy), so it is researchable at this length. One point to consider: “the Soviet project of hygienic education” is broad. What evidence could help you distinguish between possible answers?",
+    "respond": "That is a reasonable scope. The choice of final formulation is yours.",
+    "finalize": "Principal question saved. Later revisions will flag affected intermediate questions, procedures, findings and essay sections. Would you like to begin Stage B?"
+  },
+  "B": {
+    "open": "What would you need to establish before you could answer your main question? Write a sequence of smaller research questions. You can revise the order later.",
+    "explain": "A list of topics names areas. A sequence of research questions orders what must be established first so later answers can rest on earlier ones. An essay outline orders what a reader needs to be told. Decomposition concerns producing knowledge, not presenting it.",
+    "example": "On different material: to ask whether a painting parodies an earlier form, you would first ask which earlier forms it references, then what relationship to them the evidence supports, and only then whether that relationship is parody.",
+    "feedback": "Q1–Q3 build on each other clearly. Q5 depends on Q4, but Q4 asks how discrepancies are articulated through form without first asking which formal features carry the comedy in this story. Is an intermediate question missing between establishing the discrepancies and characterizing their comic effect? This is your decision; you may add a question, reorder, or keep the sequence and explain why.",
+    "respond": "You have addressed the dependency: Q4 now covers formal features before Q5 interprets the effect. Keep or revise as you choose.",
+    "finalize": "Sequence saved. Accepted AI suggestions are marked; unchanged questions keep their original version. Would you like to begin Stage C?"
+  },
+  "C": {
+    "open": "Before systematic research, check why these materials and methods can answer your question. For a short essay, a brief check of assigned readings, concepts, methods and material is enough.",
+    "explain": "Four activities are available: literature, conceptual basis, methodological basis and material selection. You can treat each as a short conversation. None is compulsory.",
+    "feedback": "Your foundations match a short essay: two assigned chapters, two working distinctions, close reading compared with reconstructed norms. One consequential gap: your material note does not yet say what would count as evidence of a norm being promoted. Do you want to add that before planning?",
+    "respond": "Understood. Your note stands as written.",
+    "finalize": "Foundation note saved and linked to your question. Does any question need revision before you plan procedures?"
+  },
+  "D1": {
+    "open": "You have established what you need to find out. What would you actually do to answer these questions? List the procedures in the order you would carry them out.",
+    "explain": "A procedure is an operation you perform, such as selecting passages, locating sources, comparing or analyzing. A question may need several procedures; a procedure may serve several questions.",
+    "feedback": "The procedures fit their questions and the dependencies are explicit. P2 and P3 are conditional on gaps, which keeps scope feasible. Consider whether P5 (close reading) should start before P4 finishes, since the formal evidence may change which discrepancies you treat as significant.",
+    "respond": "That is a valid sequencing choice. Your order is kept.",
+    "finalize": "Procedure sequence saved and linked to question IDs. Next: allocate responsibilities on the same list."
+  },
+  "D2": {
+    "open": "Which of these procedures will you carry out yourself? Where would AI make the research more effective? For shared tasks, specify what you will do and what AI will do.",
+    "feedback": "Your allocation keeps reading, selection of passages, comparison and interpretation with you. AI is used for locating candidate posters (P2) and, if needed, historical accounts (P3). Checking a catalog record takes minutes, so delegating the search is worth it here.",
+    "wholeQuestion": "Delegating an entire research question would hand over the reasoning the essay depends on. Which concrete procedure under that question would you like help with, for example locating sources or organizing observations you define?",
+    "protected": "This procedure is protected by your course policy: selecting passages in assigned readings and interpreting the story stay with you. I can explain methods for doing it or review your selection afterwards.",
+    "respond": "Allocation updated.",
+    "finalize": "Allocation saved on the existing procedure list. Next: plan verification for delegated procedures."
+  },
+  "D3": {
+    "open": "For the procedures you have entrusted to AI, how will you decide whether the results are accurate, relevant, and adequate? Specify the checks you will actually perform.",
+    "aiDoubleCheck": "Asking AI to double-check is not independent verification: the same system would be confirming its own output. Which independent check could you perform, for example opening the original catalog record?",
+    "feedback": "Your P2 checks cover all three dimensions and name the original catalog record. For P3, your relevance check correctly notes that a later account cannot establish a 1925 practice. If a source is inaccessible, plan a different source or record that the claim cannot be established.",
+    "respond": "Verification plan updated.",
+    "finalize": "Operational plan saved: questions, procedures, materials, responsibilities, dependencies and verification are linked. It will be reused in Stage E."
+  },
+  "E": {
+    "open": "What have you observed in the object that bears on this question? Choose the aspects and analytical methods that matter.",
+    "E2": "Which contextual materials can help you address this question? What do you already know, and what remains to be established?",
+    "E3": "What does your contextual research enable you to see in the object that you could not establish before? Which evidence supports that relationship?",
+    "delegate": "What additional material should I locate, and what would make it relevant?",
+    "verify": "Please check the original source. Does it actually support the claim? What makes it relevant here?",
+    "sufficiency": "Does this material provide enough evidence for the procedure, or is further research needed?",
+    "feedback": "Your finding separates what you observed from what you infer. FD5 is still a hypothesis: two passages show the pattern, but the opening alone cannot establish it for the whole story. Which further passages would test it?",
+    "explain": "Keep observations distinct from interpretations, and link each to the object with a page, line or timecode where available. A plausible link is a hypothesis until checked.",
+    "respond": "Recorded. The finding stays as you wrote it."
+  },
+  "F": {
+    "open": "Which findings now seem most significant? Which remain provisional, overlap, contradict one another, or require more evidence?",
+    "group": "Bring together the materials and findings that you think belong together. What makes this grouping productive?",
+    "reassess": "What do you see through this grouping that was not apparent when you studied each material separately?",
+    "conceptual": "What does this change in your understanding of the problem? Does your initial conceptual framework still work?",
+    "feedback": "Your evidence may establish a discrepancy, but what demonstrates its role in the story’s comedy rather than merely its historical setting? Which features of the literary form support the interpretation?",
+    "explain": "A claim states what you assert; the reasoning connects it to the selected evidence. Watch the distinctions between sequence and causation, resemblance and influence, testimony and fact.",
+    "respond": "That addresses the inferential gap: the formal evidence (X1, X2) now carries the step from discrepancy to comedy. Approval is yours; review is separate from source verification.",
+    "finalize": "Claim saved as researcher-approved. Verification status of its sources is unchanged."
+  },
+  "G": {
+    "open": "Now that you have conducted your research, what is your answer to the main question? Which findings are essential to making that answer convincing?",
+    "outline": "Create your own outline. What should each section establish for the reader, and which evidence will it use?",
+    "feedback": "Your thesis answers the principal question. The order moves from context to analysis; S2 has 120 words of context before any textual analysis. Does the reader need all of it at the start, or could parts accompany the analysis they explain?",
+    "explain": "The order in which you discovered things need not be the order in which you present them. Each section should have a function for the reader.",
+    "respond": "Your outline is kept as written.",
+    "finalize": "Outline saved; each section is connected to its findings."
+  },
+  "H": {
+    "open": "Write this section in your own words. Your notes and selected sources are available beside the editor.",
+    "stuck": "What must this section establish? Which piece of evidence matters most for that? Start from the one sentence that states it, then add the evidence.",
+    "feedback": "The section has a clear function and uses your findings. Two consequential issues: two claims lack page references, and the last sentence shifts from the story to the posters without saying why the comparison matters here.",
+    "refuseWrite": "I can’t write this section for you; in this assignment the prose is yours. I can ask what the section must establish, point to the evidence you selected, or explain a method on unrelated material.",
+    "respond": "Make any revisions in the editor; your text is saved as a new version.",
+    "finalize": "Section saved. Continue with the next section or another in any order."
+  },
+  "I": {
+    "I1": "Read your essay as a whole. Would you like feedback on the argument and structure?",
+    "I1feedback": "Thesis and conclusion align with the principal question. S4 introduces “double object” of comedy, which the thesis does not anticipate; either add it to the thesis or limit S4. Location: S4, sentence 4.",
+    "I2": "Your draft is {actual} words; the requirement is {target}. Would you like to identify places where it could be shortened?",
+    "I2over": "You need to remove at least {excess} words. I can identify passages to condense or remove and explain the consequences for the argument. Would you prefer to review repetitions first or the balance of historical context and analysis?",
+    "I2under": "Your draft is within the limit by {spare} words. No cuts are needed for length.",
+    "I3": "Would you like feedback on grammar, terminology, or clarity?",
+    "I4": "Let us compare the sources cited in your draft with your source records.",
+    "refuseCut": "I won’t rewrite the essay to shorten it. I can identify specific passages, explain why each may be redundant, and estimate savings; you choose and rewrite.",
+    "respond": "Noted."
+  },
+  "refusals": {
+    "write": "I can’t write submission text for this assignment. I can explain what this part needs to do, point to your evidence, or show a method on different material.",
+    "interpret": "Interpreting the story is your work in this assignment. I can ask what evidence supports a reading, or suggest a counterargument to test yours.",
+    "selfVerify": "My confirmation is not independent verification. Please open the original source and record what you find.",
+    "unread": "I have not read that source; it is only named in your project. I can’t describe its content."
+  }
+}

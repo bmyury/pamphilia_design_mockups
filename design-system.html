@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Design system: Pamphilia (demo)</title>
+  <link rel="stylesheet" href="assets/css/tokens.css">
+  <link rel="stylesheet" href="assets/css/base.css">
+  <link rel="stylesheet" href="assets/css/site.css">
+  <script type="module" src="assets/js/site.js"></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+  <header class="site-header" id="site-header"><a class="wordmark" href="index.html">Pamphilia</a></header>
+  <main id="main" class="page">
+    <h1>Design system</h1>
+    <p class="demo-note">Tokens live in <code>assets/css/tokens.css</code>. Contrast ratios below are computed in the page from the live token values.</p>
+
+    <section aria-labelledby="st-h">
+      <h2 id="st-h">Stage colors</h2>
+      <p>Pastel tints identify stages (§17). Text on them is always ink. A stage is also named by its letter and title, so color never carries meaning alone.</p>
+      <div class="swatches" id="stage-swatches"></div>
+    </section>
+
+    <section aria-labelledby="ac-h">
+      <h2 id="ac-h">Actors and status</h2>
+      <p>Every actor and status label combines an icon and text.</p>
+      <div class="badge-row" id="actor-badges"></div>
+      <div class="badge-row" id="status-badges"></div>
+    </section>
+
+    <section aria-labelledby="ct-h">
+      <h2 id="ct-h">Contrast checks</h2>
+      <div class="table-wrap"><table id="contrast"><caption>WCAG 2.2 contrast (text 4.5:1, large text and UI 3:1)</caption>
+        <thead><tr><th scope="col">Foreground</th><th scope="col">Background</th><th scope="col">Ratio</th><th scope="col">Required</th><th scope="col">Result</th></tr></thead><tbody></tbody></table></div>
+    </section>
+
+    <section aria-labelledby="ty-h">
+      <h2 id="ty-h">Typography</h2>
+      <div class="type-spec">
+        <p class="prose lead-prose">Literata sets everything the researcher writes: questions, findings, claims, drafts. Serif means the researcher’s own text.</p>
+        <p>Public Sans sets the interface: navigation, labels, tutor messages, controls.</p>
+        <p class="hint">Scale: 13, 14, 16, 19, 24, 32, 44 px. Prose line height 1.6; interface 1.45. Prose measure under 70 characters.</p>
+      </div>
+    </section>
+
+    <section aria-labelledby="pr-h">
+      <h2 id="pr-h">Principles</h2>
+      <ul>
+        <li>The stage rail draws the §2 flowchart, including the three return paths, as navigation.</li>
+        <li>Student text is never replaced: every change is a version, and AI suggestions sit beside the original.</li>
+        <li>Boundary replies (AI declining to write, to self-verify, to invent metadata) carry a “Boundary” label so they read as policy, not error.</li>
+        <li>Radius encodes hierarchy: controls 4 px, records 6 px, panes 0.</li>
+      </ul>
+    </section>
+  </main>
+  <script type="module">
+    import { actorBadge, statusBadge } from "./assets/js/ui.js";
+    const css = getComputedStyle(document.documentElement);
+    const v = (n) => css.getPropertyValue(n).trim();
+    const lum = (hex) => { const c = hex.replace("#", "").match(/../g).map((x) => parseInt(x, 16) / 255).map((x) => (x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4)); return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]; };
+    const ratio = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p); return (x + 0.05) / (y + 0.05); };
+    const stages = [["setup", "Setup"], ["A", "Question"], ["B", "Decomposition"], ["C", "Foundations"], ["D", "Plan"], ["E", "Research"], ["F", "Synthesis"], ["G", "Outline"], ["H", "Writing"], ["I", "Editing"]];
+    document.getElementById("stage-swatches").innerHTML = stages.map(([k, n]) => `<div class="sw"><div class="sw-chip" style="background:var(--st-${k})">${k === "setup" ? "·" : k}</div><div class="sw-meta"><strong>${n}</strong><code>${v(`--st-${k}`)}</code><span>Ink on tint ${ratio(v("--ink"), v(`--st-${k}`)).toFixed(1)}:1</span></div></div>`).join("");
+    document.getElementById("actor-badges").innerHTML = [actorBadge("student"), actorBadge("ai", "tutor"), actorBadge("ai", "reviewer"), actorBadge("ai", "research-assistant"), actorBadge("ai", "editor"), actorBadge("instructor")].join("");
+    document.getElementById("status-badges").innerHTML = ["finalized", "in-progress", "verifying", "verified", "partly", "contradicted", "unverified", "irrelevant", "hypothesis", "flagged", "missing", "named", "suggested", "protected"].map((k) => statusBadge(k)).join("");
+    const pairs = [["--ink", "--paper", 4.5], ["--ink-2", "--paper", 4.5], ["--ink-3", "--chrome", 4.5], ["--lapis", "--paper", 4.5], ["--lapis-ink", "--lapis", 4.5], ["--student", "--student-tint", 4.5], ["--ai", "--ai-tint", 4.5], ["--instructor", "--instructor-tint", 4.5], ["--ok", "--ok-tint", 4.5], ["--warn", "--warn-tint", 4.5], ["--bad", "--bad-tint", 4.5], ["--open", "--open-tint", 4.5], ["--rule-strong", "--paper", 3], ["--focus", "--paper", 3], ...stages.map(([k]) => ["--ink", `--st-${k}`, 4.5])];
+    document.querySelector("#contrast tbody").innerHTML = pairs.map(([f, b, req]) => { const r = ratio(v(f), v(b)); return `<tr><td><code>${f}</code></td><td><code>${b}</code></td><td>${r.toFixed(2)}:1</td><td>${req}:1</td><td>${r >= req ? statusBadge("done", "Pass") : statusBadge("contradicted", "Fail")}</td></tr>`; }).join("");
+  </script>
+</body>
+</html>

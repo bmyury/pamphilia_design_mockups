@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>My projects: Pamphilia (demo)</title>
+  <link rel="stylesheet" href="assets/css/tokens.css">
+  <link rel="stylesheet" href="assets/css/base.css">
+  <link rel="stylesheet" href="assets/css/site.css">
+  <script type="module" src="assets/js/site.js"></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+  <header class="site-header" id="site-header"><a class="wordmark" href="index.html">Pamphilia</a></header>
+  <main id="main" class="page page-narrow">
+    <h1>My projects</h1>
+    <p class="demo-note">Standalone entry (§17). Signed in as Student A (fictional). Personal and course projects are kept separate; nothing moves between them silently.</p>
+
+    <section aria-labelledby="pp-h">
+      <h2 id="pp-h">Personal projects</h2>
+      <ul class="proj-list">
+        <li class="proj"><div><h3>The labyrinth in Wroth’s <cite>Pamphilia to Amphilanthus</cite></h3><p>Personal project. Private to you. Stage B.</p></div><span class="hint">No demo data</span></li>
+      </ul>
+      <p class="hint">Personal projects never inherit course visibility. Course instructors cannot see this list.</p>
+      <button class="btn" type="button" disabled aria-describedby="np-h">Create project</button> <span id="np-h" class="hint">Not part of this demo.</span>
+    </section>
+
+    <section aria-labelledby="cp-h">
+      <h2 id="cp-h">Course projects</h2>
+      <ul class="proj-list">
+        <li class="proj"><div><h3>Hygiene and comedy in Zoshchenko’s “The Bathhouse”</h3><p>Making the Soviet Body, Week 3 research essay. Your instructor can view this project’s process.</p></div><a class="btn btn-primary" href="app.html?ctx=standalone#/a">Open<span class="visually-hidden"> the Bathhouse project</span></a></li>
+      </ul>
+    </section>
+
+    <section aria-labelledby="join-h" class="panel">
+      <h2 id="join-h">Join a course by invitation</h2>
+      <form id="join">
+        <div class="field"><label for="code">Invitation code</label><input id="code" name="code" type="text" placeholder="e.g. W3-DEMO" autocomplete="off"></div>
+        <button class="btn" type="submit">Review invitation</button>
+      </form>
+      <div id="join-out" role="status"></div>
+    </section>
+
+    <section aria-labelledby="set-h">
+      <h2 id="set-h">Access and export</h2>
+      <ul>
+        <li>Export any project you own as a document and as structured records (demo: essay export in Stage I).</li>
+        <li>Course projects follow the course’s retention agreement at course end.</li>
+        <li>Your student work is not sold or used to train models under project policy.</li>
+      </ul>
+    </section>
+  </main>
+  <script>
+    document.getElementById("join").addEventListener("submit", (e) => {
+      e.preventDefault();
+      const code = e.target.code.value.trim().toUpperCase();
+      const out = document.getElementById("join-out");
+      if (code === "W3-DEMO") {
+        out.innerHTML = '<p><strong>Making the Soviet Body: Week 3 research essay.</strong> Before you join: your instructor will be able to see this course project’s full dialogue, versions, delegated tasks and verification decisions. Your personal projects stay private.</p><a class="btn btn-primary" href="app.html?ctx=standalone#/setup">Join and open the project</a>';
+      } else {
+        out.innerHTML = '<p>That code doesn’t match an open course. Check the code with your instructor. Demo code: W3-DEMO.</p>';
+      }
+    });
+  </script>
+</body>
+</html>

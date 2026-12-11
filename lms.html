@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Course site (mock LMS): Pamphilia (demo)</title>
+  <link rel="stylesheet" href="assets/css/tokens.css">
+  <link rel="stylesheet" href="assets/css/base.css">
+  <link rel="stylesheet" href="assets/css/site.css">
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+  <div class="lms">
+    <nav class="lms-side" aria-label="Course">
+      <p><strong>Making the Soviet Body</strong></p>
+      <ul><li><a href="#main">Home</a></li><li><a href="#main">Modules</a></li><li><a href="#main" aria-current="page">Assignments</a></li><li><a href="#main">Grades</a></li></ul>
+      <h2>Mockup</h2>
+      <ul><li><a href="index.html">Back to overview</a></li></ul>
+    </nav>
+    <main id="main" class="lms-main">
+      <p class="lms-banner">Mock course site. This is not a real LMS, and no LTI launch is performed. It shows how the same Pamphilia application appears inside a course (§17, §19).</p>
+      <h1>Week 3 research essay</h1>
+      <p>External tool: Pamphilia. Due 12 Feb 2027. Submit your exported essay through this assignment.</p>
+      <div class="lms-controls" role="group" aria-label="Simulate a launch">
+        <button type="button" class="btn btn-primary" data-src="app.html?embed=1&amp;lti=ok#/e/P2">Launch as student</button>
+        <button type="button" class="btn" data-src="instructor.html?embed=1">Launch as instructor</button>
+        <button type="button" class="btn" data-relaunch>Relaunch</button>
+        <button type="button" class="btn" data-src="app.html?embed=1&amp;launch=invalid">Simulate failed launch</button>
+        <button type="button" class="btn" data-src="app.html?embed=1&amp;membership=revoked">Simulate revoked membership</button>
+        <button type="button" class="btn" data-src="app.html?embed=1&amp;project=pr-other-tenant">Open another institution’s project</button>
+        <a class="btn" href="app.html?ctx=course#/e/P2" target="_blank" rel="noopener">Open in new tab<span class="visually-hidden"> (opens a new window)</span></a>
+      </div>
+      <p id="launch-status" role="status" class="hint">Launched as student. Project pr-bathhouse.</p>
+      <iframe id="tool" class="lms-frame" title="Pamphilia external tool" src="app.html?embed=1&amp;lti=ok#/e/P2"></iframe>
+      <details class="claims-box">
+        <summary>Launch claims the adapter would validate (illustrative)</summary>
+        <pre>iss            https://lms.example.edu (issuer)
+aud            client_id registered for Pamphilia
+deployment_id  demo-deployment-1
+context.id     c-soviet-body
+resource_link  as-w3  → internal assignment as-w3 → project pr-bathhouse
+roles          Learner → student   |   Instructor → instructor (mapped server-side)
+checks         signature, nonce, state, expiry, registered deployment</pre>
+        <p class="hint">Embedded frames are subject to third-party cookie limits; a new-tab launch is the reliable default.</p>
+      </details>
+    </main>
+  </div>
+  <script>
+    const frame = document.getElementById("tool");
+    const status = document.getElementById("launch-status");
+    const label = { "app.html?embed=1&lti=ok#/e/P2": "Launched as student. Project pr-bathhouse.", "instructor.html?embed=1": "Launched as instructor. Assignment dashboard.", "app.html?embed=1&launch=invalid": "Launch failed validation. No project opened.", "app.html?embed=1&membership=revoked": "Membership revoked. Access denied.", "app.html?embed=1&project=pr-other-tenant": "Cross-tenant request. Access denied." };
+    document.querySelectorAll("[data-src]").forEach((b) => b.addEventListener("click", () => {
+      frame.src = b.dataset.src; status.textContent = label[b.dataset.src] || "";
+    }));
+    document.querySelector("[data-relaunch]").addEventListener("click", () => {
+      frame.src = "app.html?embed=1&lti=ok&relaunch=" + Date.now() + "#/e/P2";
+      status.textContent = "Relaunched. Same project restored: pr-bathhouse.";
+    });
+  </script>
+</body>
+</html>

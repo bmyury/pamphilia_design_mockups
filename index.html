@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Pamphilia: Phase I design mockup</title>
+  <meta name="description" content="Clickable design mockup of Pamphilia Phase I, a dialogic research and writing environment with bounded AI assistance.">
+  <link rel="stylesheet" href="assets/css/tokens.css">
+  <link rel="stylesheet" href="assets/css/base.css">
+  <link rel="stylesheet" href="assets/css/site.css">
+  <script type="module" src="assets/js/site.js"></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+  <header class="site-header" id="site-header"><a class="wordmark" href="index.html">Pamphilia</a></header>
+  <main id="main" class="page">
+    <section class="hero" aria-labelledby="hero-h">
+      <h1 id="hero-h" class="hero-name">Pamphilia</h1>
+      <p class="hero-tag">For the love of knowledge.</p>
+      <p class="hero-def">A dialogic research and writing environment in which learners conduct their own inquiry, practice research reasoning, build a reusable evidence base, and independently write academic texts, with bounded AI assistance and optional instructor supervision.</p>
+      <div class="thread-map" id="stage-map"></div>
+      <p class="thread-caption">Nine stages are a scaffold, not nine compulsory forms. Dashed paths return to an earlier stage when the evidence demands it. Select a stage to open it.</p>
+    </section>
+
+    <h2>Open the mockup</h2>
+    <p class="demo-note">All four entries use the same demo project, seeded from the specification’s worked example (Zoshchenko, “The Bathhouse”, §14). Changes are kept in this browser; use “Reset demo data” in the researcher view to start again.</p>
+    <div class="entry-grid">
+      <a class="entry" href="app.html#/a"><h3>Researcher workspace</h3><p>Three panes: stages, the current artifact, the tutor dialogue. Stages A–I, repository, synthesis, writing.</p></a>
+      <a class="entry" href="instructor.html"><h3>Instructor</h3><p>Assignment setup, workflow-state dashboard, full process view and anchored comments. Read-only student work.</p></a>
+      <a class="entry" href="home.html"><h3>Standalone home</h3><p>Personal projects, course projects, joining a course by invitation.</p></a>
+      <a class="entry" href="lms.html"><h3>Course launch (LMS)</h3><p>The same application embedded in a generic course page, with relaunch, failed launch and revoked membership.</p></a>
+    </div>
+
+    <div class="two-col">
+      <section aria-labelledby="docs-h">
+        <h2 id="docs-h">Design documentation</h2>
+        <ul class="doc-list">
+          <li><a href="traceability.html">Traceability matrix</a>: specification section → screen → acceptance scenario → automated test.</li>
+          <li><a href="phase2.html">Phase II extension points</a>: where method packages plug in, with a sample manifest.</li>
+          <li><a href="design-system.html">Design system</a>: stage colors, actor and status labels, contrast checks.</li>
+          <li><a href="https://github.com/bmyury/pamphilia_design_mockups/blob/main/docs/spec-issues.md">Specification issues log</a>: ambiguities found while building.</li>
+          <li><a href="https://github.com/bmyury/pamphilia_design_mockups/blob/main/docs/usability-test.md">Usability test script</a>: five-participant task test, not yet run.</li>
+          <li><a href="https://github.com/bmyury/pamphilia_design_mockups/blob/main/Pamphilia_Two_Phase_Specification.md">Specification v0.4</a>: the source of truth for this mockup.</li>
+        </ul>
+      </section>
+      <section aria-labelledby="not-h">
+        <h2 id="not-h">What this mockup is not</h2>
+        <ul class="is-not">
+          <li>No AI model is called. Tutor replies are scripted from the specification’s dialogue tables.</li>
+          <li>Student text, observations and verification decisions are fictional and illustrate interface states. They are not an interpretation of the story.</li>
+          <li>Records marked “demo placeholder” do not describe real catalog items.</li>
+          <li>The course launch is simulated. No LTI launch, deployment or institutional approval exists.</li>
+          <li>WCAG 2.2 AA is a target. Automated checks pass; no tested compliance is claimed.</li>
+        </ul>
+      </section>
+    </div>
+  </main>
+  <footer class="site-footer">Pamphilia Phase I design mockup. Brand clearance pending. Built from specification v0.4, 10 December 2026.</footer>
+</body>
+</html>
