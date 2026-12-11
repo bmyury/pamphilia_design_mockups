@@ -45,10 +45,13 @@ function normalize(r) {
     i: () => !r.sub || ["i1", "i2", "i3", "i4"].includes(r.sub),
     repository: () => !r.sub || (["materials", "persons", "groups", "classifications"].includes(r.sub) && (!r.item || !!store.anyRecord(r.item))),
   }[r.view];
+  // Fill default sub-routes so one page has one key (unsaved input is kept per key).
+  const defaults = { d: "d1", e: s.procedures.some((p) => p.id === "P2") ? "P2" : s.procedures[0]?.id, i: "i1" };
+  if (ok && ok() && !r.sub && defaults[r.view]) return { ...r, sub: defaults[r.view] };
   if (ok && !ok()) {
     // H always opens a section that is in the outline (S3 when present).
     if (r.view === "h") return { view: "h", sub: s.outline.sections.some((x) => x.id === "S3") ? "S3" : s.outline.sections[0]?.id || null, item: null };
-    return { view: r.view, sub: null, item: null };
+    return { view: r.view, sub: defaults[r.view] || null, item: null };
   }
   return r;
 }

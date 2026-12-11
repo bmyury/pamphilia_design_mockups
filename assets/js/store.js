@@ -116,15 +116,31 @@ export function downstreamOf(id) {
   if (/^M\d/.test(id)) {
     // A verification change reaches every finding and claim citing the material or its excerpts,
     // and the outline sections that use those findings.
-    const ids = new Set([id, ...s.excerpts.filter((x) => x.materialId === id).map((x) => x.id)]);
+    const fds = findingsResting(id);
+    const ids = new Set([id, ...s.excerpts.filter((x) => x.materialId === id).map((x) => x.id), ...fds]);
     const cites = (r) => (r.evidence || []).some((e) => ids.has(e)) || (r.counter || []).some((e) => ids.has(e));
-    const fds = s.findings.filter(cites).map((f) => f.id);
     fds.forEach((f) => out.add(f));
-    s.claims.filter((c) => cites(current(c)) || cites(c)).forEach((c) => out.add(c.id));
-    s.outline.sections.filter((x) => x.findingIds.some((f) => fds.includes(f))).forEach((x) => out.add(x.id));
+    const cls = s.claims.filter((c) => cites(current(c)) || cites(c)).map((c) => c.id);
+    cls.forEach((c) => out.add(c));
+    s.outline.sections.filter((x) => x.findingIds.some((f) => fds.includes(f) || cls.includes(f))).forEach((x) => out.add(x.id));
   }
   if (/^C\d/.test(id)) s.outline.sections.filter((x) => x.findingIds.includes(id)).forEach((x) => out.add(x.id));
   return [...out];
+}
+
+// Findings that rest on a material: directly, through its excerpts, or through other such findings.
+export function findingsResting(materialId) {
+  const s = state;
+  const ids = new Set([materialId, ...s.excerpts.filter((x) => x.materialId === materialId).map((x) => x.id)]);
+  const found = [];
+  let grew = true;
+  while (grew) {
+    grew = false;
+    s.findings.forEach((f) => {
+      if (!ids.has(f.id) && f.evidence.some((e) => ids.has(e))) { ids.add(f.id); found.push(f.id); grew = true; }
+    });
+  }
+  return found;
 }
 
 export function flagDownstream(id, cause) {

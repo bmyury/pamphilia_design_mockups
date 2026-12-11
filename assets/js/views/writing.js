@@ -28,7 +28,7 @@ const g = {
     const ro = s.project.stageStatus.G === "finalized" ? "readonly" : "";
     return `${stageHead("G", "Argument development and text outline", "Translate the logic of discovery into the logic of argumentation. The order of your procedures need not be the order of the essay.")}
       <h1>Outline</h1>
-      ${flagList(o.sections.map((x) => x.id))}
+      ${flagList([...o.sections, ...(o.omitted || [])].map((x) => x.id))}
       <form data-action="save-outline" id="outline-form">
         <div class="field"><label for="thesis">Your answer to the principal question (thesis)</label><textarea id="thesis" name="thesis" class="prose-input" rows="3" ${ro}>${esc(o.thesis)}</textarea></div>
         <ol class="outline">${o.sections.map((x, i) => `<li class="osec ${store.openFlags(x.id).length ? "is-flagged" : ""}">
@@ -114,6 +114,7 @@ const h = {
       { id: "feedback", label: "Ask for feedback", run: ({ s }) => {
         // Detailed scripted feedback exists for S3 only; other sections get facts computed from the record.
         const sid = ctx.route.sub || "S3";
+        if (!s.outline.sections.some((x) => x.id === sid)) return dlg.say(key, "system", "No section is open. Add or restore one in Stage G.");
         if (sid === "S3") return dlg.say(key, "ai", S().H.feedback, "reviewer");
         const sec = s.outline.sections.find((x) => x.id === sid);
         const words = store.wordCount(store.current(store.draft(sid)).text);

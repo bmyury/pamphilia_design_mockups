@@ -201,6 +201,8 @@ const b = {
     },
     // Only a never-written question with no linked procedures can be removed; anything else is versioned.
     "remove-q": (el, ctx) => {
+      const ta = document.getElementById(`t-${el.dataset.id}`);
+      if (ta && ta.value.trim()) { dlg.say("B", "system", `${el.dataset.id} has unsaved text. Clear it first if you want to remove the question.`); document.body.classList.add("drawer-open"); ctx.rerender(); return; }
       ctx.s.questions = ctx.s.questions.filter((q) => q.id !== el.dataset.id);
       ctx.s.questions.forEach((q) => { if (q.dependsOn?.includes(el.dataset.id)) q.dependsOn = q.dependsOn.filter((x) => x !== el.dataset.id); });
       dlg.say("B", "system", `Empty question ${el.dataset.id} removed.`); ctx.rerender();
@@ -409,7 +411,7 @@ const d = {
       if (weak.length) dlg.say("D3", "ai", S().D3.aiDoubleCheck, "reviewer", { boundary: "self-verify" });
       if (wantFinal && missing.length) dlg.say(key, "system", `Not finalized: verification plan missing for ${missing.join(", ")}. Complete D3 first.`);
       if (final) dlg.say(key, "ai", S().D3.finalize, "tutor");
-      else if (!weak.length) dlg.say(key, "ai", S()[key].finalize, "tutor");
+      else if (!weak.length && !wantFinal) dlg.say(key, "ai", S()[key].finalize, "tutor");
       ctx.rerender();
     },
   },

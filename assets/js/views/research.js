@@ -67,7 +67,7 @@ const e = {
           <p class="hint">For ${p.questionIds.join(", ") || "no question linked"}${store.question(p.questionIds[0]) ? `: ${esc(store.current(store.question(p.questionIds[0])).text)}` : ""}</p>
           <dl class="facts">
             <div><dt>Procedure</dt><dd>${esc(p.description)}</dd></div>
-            <div><dt>Responsibility</dt><dd>${isDelegated(p) ? `${actorBadge("student")} ${esc(p.split?.student || "")}<br>${actorBadge("ai", "research-assistant")} ${esc(p.split?.ai || "")}` : actorBadge("student") + " Student independently"}</dd></div>
+            <div><dt>Responsibility</dt><dd>${p.protected && ["shared", "ai"].includes(p.responsibility) ? `${statusBadge("flagged", "Policy conflict")} Your plan allocates this to AI, but the course makes it non-delegable. <a href="#/d/d2">Change it in D2</a>.` : isDelegated(p) ? `${actorBadge("student")} ${esc(p.split?.student || "")}<br>${actorBadge("ai", "research-assistant")} ${esc(p.split?.ai || "")}` : actorBadge("student") + " Student independently"}</dd></div>
             ${p.verification ? `<div><dt>Your verification plan (D3)</dt><dd><ul class="plain">${Object.entries(p.verification).filter(([, v]) => v).map(([k, v]) => `<li><strong>${k}:</strong> ${esc(v)}</li>`).join("")}</ul></dd></div>` : ""}
           </dl>
           ${flagList(findings.map((f) => f.id))}
@@ -134,14 +134,14 @@ const e = {
       dlg.say(key, "system", `${m.id} recorded as ${DECISIONS.find((x) => x[0] === data.decision)[1].toLowerCase()} by the student.`);
       if (data.decision !== "verified") {
         // §10 / spec-issues #7: evidence that is no longer verified cannot keep a finding established.
-        const ids = new Set([m.id, ...ctx.s.excerpts.filter((x) => x.materialId === m.id).map((x) => x.id)]);
-        ctx.s.findings.filter((f) => f.status === "established" && f.evidence.some((x) => ids.has(x))).forEach((f) => {
+        const rest = store.findingsResting(m.id);
+        ctx.s.findings.filter((f) => f.status === "established" && rest.includes(f.id)).forEach((f) => {
           store.track(f, { status: "hypothesis" });
           dlg.say(key, "system", `${f.id} changed from established finding to hypothesis: its evidence ${m.id} is now ${data.decision}.`);
         });
       }
-      if (prevDecision && prevDecision !== data.decision) {
-        const hit = store.flagDownstream(m.id, `${m.id} verification changed from ${prevDecision} to ${data.decision}.`);
+      if (prevDecision !== data.decision) {
+        const hit = store.flagDownstream(m.id, `${m.id} verification changed from ${prevDecision || "no decision"} to ${data.decision}.`);
         if (hit?.length) dlg.say(key, "system", `Flagged for review: ${hit.join(", ")}. Nothing was changed automatically.`);
       }
       if (data.decision !== "verified") dlg.say(key, "ai", S().E.sufficiency, "tutor");
@@ -332,6 +332,7 @@ const f = {
     "revise-finding": (data, form, ctx) => reviseFinding(data, form, ctx, "F"),
     "to-outline": (data, form, ctx) => {
       const sec = ctx.s.outline.sections.find((x) => x.id === data.section);
+      if (!sec) { dlg.say(`F:${form.dataset.id}`, "system", "The outline has no sections. Add or restore one in Stage G."); ctx.rerender(); return; }
       if (ctx.s.project.stageStatus.G === "finalized") {
         dlg.say(`F:${form.dataset.id}`, "system", "The outline is finalized. Reopen Stage G to link this claim.");
         document.body.classList.add("drawer-open"); ctx.rerender(); return;

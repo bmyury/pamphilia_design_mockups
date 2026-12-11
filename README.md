@@ -31,7 +31,7 @@ Docs: [`docs/spec-issues.md`](docs/spec-issues.md) (16 specification ambiguities
 cd tests
 npm install
 npx playwright install chromium
-npx playwright test          # 21 §22 scenarios + 7 integrity checks, axe on 31 views, keyboard, 375/768 px, contrast
+npx playwright test          # 21 §22 scenarios + 9 integrity checks, axe on 31 views, keyboard, 375/768 px, contrast
 npx html-validate ../*.html
 BASE_URL=https://bmyury.github.io/pamphilia_design_mockups/ npx playwright test   # against the live site
 ```

@@ -203,6 +203,8 @@ root.addEventListener("submit", (e) => {
       if (p.protected && !p.protectedReason) p.protectedReason = "Set by instructor";
       if (p.protected && !was && ["shared", "ai"].includes(p.responsibility) && !s.flags.some((f) => f.target === p.id && f.source === "policy" && !f.cleared)) {
         s.flags.push({ id: store.nextId(s.flags, "FL"), target: p.id, source: "policy", cause: `Instructor made ${p.id} non-delegable; its current allocation (${p.responsibility}) must change.`, at: store.now(), cleared: false });
+        // A finalized plan that now breaks policy is reopened, not left finalized.
+        if (s.project.stageStatus.D === "finalized") s.project.stageStatus.D = "reopened";
       }
     });
     a.guidanceLevel = d.get("guidanceLevel"); a.sourceRequirements = d.get("sourceRequirements"); a.submission = d.get("submission"); a.supervision = d.get("supervision");

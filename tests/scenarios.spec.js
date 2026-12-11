@@ -363,3 +363,24 @@ test("extra: unsaved text in one view survives a tab switch", async ({ page }) =
   await page.goto("app.html#/h/S5");
   await expect(page.locator("#draft-text")).toHaveValue("Unsaved conclusion text.");
 });
+
+test("extra: unverifying M8 reaches findings built on FD2 and the sections using them", async ({ page }) => {
+  await fresh(page, "app.html#/e/P2");
+  const form = page.locator('form.vform[data-id="M8"]');
+  await page.locator("details", { has: form }).locator("summary").click();
+  await form.getByRole("radio", { name: "Unverified", exact: true }).check();
+  await form.getByRole("button", { name: "Record decision" }).click();
+  const s = await state(page);
+  expect(s.findings.find((f) => f.id === "FD2").status).toBe("hypothesis");
+  const fd4 = s.findings.find((f) => f.id === "FD4");
+  if (fd4.evidence.includes("FD2")) expect(fd4.status).toBe("hypothesis");
+  const targets = s.flags.map((f) => f.target);
+  for (const sec of s.outline.sections.filter((x) => x.findingIds.some((f) => ["FD2", "FD4"].includes(f)))) expect(targets).toContain(sec.id);
+});
+
+test("extra: #/e and #/e/P2 keep the same unsaved answer", async ({ page }) => {
+  await fresh(page, "app.html#/e");
+  await page.locator("#ans-Q1").fill("Draft answer.");
+  await page.goto("app.html#/e/P2");
+  await expect(page.locator("#ans-Q1")).toHaveValue("Draft answer.");
+});
