@@ -384,3 +384,20 @@ test("extra: #/e and #/e/P2 keep the same unsaved answer", async ({ page }) => {
   await page.goto("app.html#/e/P2");
   await expect(page.locator("#ans-Q1")).toHaveValue("Draft answer.");
 });
+
+test("extra: a finding resting on a hypothesis cannot be set back to established", async ({ page }) => {
+  await fresh(page, "app.html#/e/P2");
+  const form = page.locator('form.vform[data-id="M8"]');
+  await page.locator("details", { has: form }).locator("summary").click();
+  await form.getByRole("radio", { name: "Partly supported", exact: true }).check();
+  await form.locator('textarea[name="accuracy"]').fill("Date confirmed; caption illegible.");
+  await form.getByRole("button", { name: "Record decision" }).click();
+  const s0 = await state(page);
+  const dependent = s0.findings.find((f) => f.evidence.includes("FD2") && f.status === "hypothesis");
+  test.skip(!dependent, "seed has no finding resting on FD2");
+  await page.goto(`app.html#/e/${dependent.procedureIds[0]}`);
+  await page.getByText(`Revise or recalibrate ${dependent.id}`).click();
+  await page.locator(`#rs-${dependent.id}`).selectOption("established");
+  await page.locator(`form[data-id="${dependent.id}"]`).getByRole("button", { name: "Save finding" }).click();
+  expect((await state(page)).findings.find((f) => f.id === dependent.id).status).toBe("hypothesis");
+});

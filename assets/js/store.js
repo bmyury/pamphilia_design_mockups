@@ -221,3 +221,13 @@ export function bibEntry(b) {
   if (noLoc.length && b.cited) issues.unshift(`${noLoc.join(", ")} ${noLoc.length > 1 ? "have" : "has"} no page locator.`);
   return { ...b, fields: f, issues };
 }
+
+// Evidence that cannot support an established finding: a material or an excerpt of a material
+// without a "verified" decision, or a finding that is not established.
+export function isWeakEvidence(id) {
+  const f = finding(id);
+  if (f) return f.status !== "established";
+  const x = excerpt(id);
+  const m = x ? material(x.materialId) : material(id);
+  return !!(m?.verification && m.verification.decision !== "verified");
+}

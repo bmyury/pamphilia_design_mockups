@@ -137,7 +137,8 @@ const e = {
         const rest = store.findingsResting(m.id);
         ctx.s.findings.filter((f) => f.status === "established" && rest.includes(f.id)).forEach((f) => {
           store.track(f, { status: "hypothesis" });
-          dlg.say(key, "system", `${f.id} changed from established finding to hypothesis: its evidence ${m.id} is now ${data.decision}.`);
+          const direct = f.evidence.some((e) => e === m.id || store.excerpt(e)?.materialId === m.id);
+          dlg.say(key, "system", `${f.id} changed from established finding to hypothesis: ${direct ? `its evidence ${m.id}` : `it rests on findings that use ${m.id}, which`} is now ${data.decision}.`);
         });
       }
       if (prevDecision !== data.decision) {
@@ -153,7 +154,7 @@ const e = {
       const err = form.querySelector(".form-error");
       if (!data.text.trim()) { err.textContent = "Write the finding in your own words."; return; }
       let status = data.status;
-      const weak = ev.filter((id) => { const r = store.anyRecord(id); return r?.verification && r.verification.decision !== "verified"; });
+      const weak = ev.filter(store.isWeakEvidence);
       if (status === "established" && weak.length) {
         status = "hypothesis";
         dlg.say(`E:${p.id}`, "system", `Saved as a hypothesis: ${weak.join(", ")} ${weak.length > 1 ? "are" : "is"} not verified, so the finding cannot be established on ${weak.length > 1 ? "them" : "it"}.`);
@@ -231,7 +232,7 @@ function findingItem(f) {
 function reviseFinding(data, form, ctx, threadKey) {
   const f = store.finding(form.dataset.id);
   let status = data.status;
-  const weak = f.evidence.filter((id) => { const r = store.anyRecord(id); return r?.verification && r.verification.decision !== "verified"; });
+  const weak = f.evidence.filter(store.isWeakEvidence);
   if (status === "established" && weak.length) {
     status = "hypothesis";
     dlg.say(threadKey, "system", `${f.id} kept as a hypothesis: ${weak.join(", ")} ${weak.length > 1 ? "are" : "is"} not verified.`);
@@ -332,7 +333,7 @@ const f = {
     "revise-finding": (data, form, ctx) => reviseFinding(data, form, ctx, "F"),
     "to-outline": (data, form, ctx) => {
       const sec = ctx.s.outline.sections.find((x) => x.id === data.section);
-      if (!sec) { dlg.say(`F:${form.dataset.id}`, "system", "The outline has no sections. Add or restore one in Stage G."); ctx.rerender(); return; }
+      if (!sec) { dlg.say(`F:${form.dataset.id}`, "system", ctx.s.outline.sections.length ? `${form.dataset.id} is already linked to every section.` : "The outline has no sections. Add or restore one in Stage G."); ctx.rerender(); return; }
       if (ctx.s.project.stageStatus.G === "finalized") {
         dlg.say(`F:${form.dataset.id}`, "system", "The outline is finalized. Reopen Stage G to link this claim.");
         document.body.classList.add("drawer-open"); ctx.rerender(); return;
