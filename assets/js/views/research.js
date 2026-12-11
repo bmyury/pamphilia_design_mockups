@@ -9,7 +9,7 @@ const DECISIONS = [
   ["verified", "Verified"], ["partly", "Partly supported"], ["contradicted", "Contradicted"],
   ["unverified", "Unverified"], ["irrelevant", "Irrelevant"],
 ];
-const isDelegated = (p) => p.responsibility === "shared" || p.responsibility === "ai";
+const isDelegated = (p) => !p.protected && (p.responsibility === "shared" || p.responsibility === "ai");
 
 export function evidenceChip(id) {
   const r = store.anyRecord(id);
@@ -79,6 +79,11 @@ const e = {
             ${newFindingForm(p, s)}
           </section>
           ${s.unresolved.filter((u) => u.procedureId === p.id).length ? `<section aria-labelledby="un-h"><h2 id="un-h">Unresolved</h2><ul>${s.unresolved.filter((u) => u.procedureId === p.id).map((u) => `<li>${statusBadge("open")} ${esc(u.text)}</li>`).join("")}</ul></section>` : ""}
+          <section aria-labelledby="ecl-h"><h2 id="ecl-h">Claims</h2>
+            <p class="hint">The claim workspace is available here as well as in synthesis.</p>
+            <ul class="plain">${s.claims.map((c) => `<li><a href="#/f/claim/${c.id}">${c.id}: ${esc(store.current(c).text.slice(0, 90) || "Empty claim")}</a> ${statusBadge(c.status)}</li>`).join("")}</ul>
+            <p><a href="#/f">Start a claim in synthesis</a></p>
+          </section>
           <section aria-labelledby="pst-h"><h2 id="pst-h">Procedure status</h2>
             <p>${statusBadge(p.status)} ${p.status === "done"
               ? `<button class="btn" data-action="proc-reopen" data-id="${p.id}">Reopen ${p.id}</button>`
@@ -89,7 +94,7 @@ const e = {
             ${p.questionIds.filter((q) => store.question(q)).map((qid) => { const q = store.question(qid); return `<form data-action="answer" data-qid="${qid}" class="answer">
               <label for="ans-${qid}">${qid}: ${esc(store.current(q).text)}</label>
               <textarea id="ans-${qid}" name="text" class="prose-input" rows="3">${esc(q.answer || "")}</textarea>
-              ${q.history?.length ? `<p class="hint">${q.history.length} earlier answer${q.history.length > 1 ? "s" : ""} kept.</p>` : ""}
+              ${(() => { const n = (q.history || []).filter((h) => "answer" in h.before && h.before.answer).length; return n ? `<p class="hint">${n} earlier answer${n > 1 ? "s" : ""} kept.</p>` : ""; })()}
               <button class="btn" type="submit">Save answer</button></form>`; }).join("")}
           </section>
           ${methodSlot("Stage E")}
@@ -127,6 +132,14 @@ const e = {
       const prevDecision = m.verification?.decision;
       store.track(m, { verification: { decision: data.decision, by: "student", at: store.now(), accuracy: data.accuracy, relevance: data.relevance, adequacy: data.adequacy } });
       dlg.say(key, "system", `${m.id} recorded as ${DECISIONS.find((x) => x[0] === data.decision)[1].toLowerCase()} by the student.`);
+      if (data.decision !== "verified") {
+        // §10 / spec-issues #7: evidence that is no longer verified cannot keep a finding established.
+        const ids = new Set([m.id, ...ctx.s.excerpts.filter((x) => x.materialId === m.id).map((x) => x.id)]);
+        ctx.s.findings.filter((f) => f.status === "established" && f.evidence.some((x) => ids.has(x))).forEach((f) => {
+          store.track(f, { status: "hypothesis" });
+          dlg.say(key, "system", `${f.id} changed from established finding to hypothesis: its evidence ${m.id} is now ${data.decision}.`);
+        });
+      }
       if (prevDecision && prevDecision !== data.decision) {
         const hit = store.flagDownstream(m.id, `${m.id} verification changed from ${prevDecision} to ${data.decision}.`);
         if (hit?.length) dlg.say(key, "system", `Flagged for review: ${hit.join(", ")}. Nothing was changed automatically.`);

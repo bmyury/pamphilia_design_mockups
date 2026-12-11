@@ -341,3 +341,25 @@ test("extra: Stage B adds a question and records a dependency", async ({ page })
   expect(q.dependsOn).toEqual(["Q3"]);
   expect(q.status).toBe("finalized");
 });
+
+test("extra: omitting a section keeps H working and word totals consistent", async ({ page }) => {
+  await fresh(page, "app.html#/g");
+  await page.getByRole("button", { name: "Reopen to revise" }).click();
+  await page.getByRole("button", { name: "Omit S3" }).click();
+  await page.goto("app.html#/h/S3");
+  await expect(page.locator("main h1")).toBeVisible();
+  await expect(page.locator("#draft-text")).toBeVisible(); // falls back to a section still in the outline
+  await page.goto("app.html#/i/i2");
+  const big = Number(await page.locator(".wc-big > span").first().textContent());
+  const rows = await page.locator("table tbody tr td:nth-child(3)").allTextContents();
+  expect(big).toBe(rows.reduce((n, t) => n + parseInt(t, 10), 0));
+});
+
+test("extra: unsaved text in one view survives a tab switch", async ({ page }) => {
+  await fresh(page, "app.html#/h/S5");
+  await page.locator("#draft-text").fill("Unsaved conclusion text.");
+  await page.getByRole("link", { name: /S4/ }).first().click();
+  await expect(page.locator("#save-state")).toContainText("Unsaved changes in 1 other view");
+  await page.goto("app.html#/h/S5");
+  await expect(page.locator("#draft-text")).toHaveValue("Unsaved conclusion text.");
+});

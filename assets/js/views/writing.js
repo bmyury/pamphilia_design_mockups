@@ -6,7 +6,8 @@ import { stageHead, flagList, clearFlagAction, stageControls, reopenStage } from
 import { evidenceChip } from "./research.js";
 
 const S = () => dlg.S();
-const totalWords = (s) => s.drafts.reduce((n, d) => n + store.wordCount(store.current(d).text), 0);
+// Only sections in the outline count; omitted sections keep their drafts but are not part of the essay.
+const totalWords = (s) => s.outline.sections.reduce((n, x) => n + store.wordCount(store.current(store.draft(x.id)).text), 0);
 
 // ---------------------------------------------------------------------------
 const g = {
@@ -124,6 +125,7 @@ const h = {
   render: ({ s, route }) => {
     const id = route.sub || "S3";
     const sec = s.outline.sections.find((x) => x.id === id);
+    if (!sec) return `${stageHead("H", "Independent writing", "Write each section yourself.")}<h1>No sections</h1><p>The outline has no sections. <a href="#/g">Add or restore one in Stage G.</a></p>`;
     const d = store.draft(id);
     const cur = store.current(d);
     const wc = store.wordCount(cur.text);

@@ -41,11 +41,16 @@ function normalize(r) {
     d: () => !r.sub || ["d1", "d2", "d3"].includes(r.sub),
     e: () => !r.sub || !!store.procedure(r.sub),
     f: () => !r.sub || (r.sub === "claim" && (!r.item || !!store.claim(r.item))),
-    h: () => !r.sub || !!store.draft(r.sub),
+    h: () => !!r.sub && s.outline.sections.some((x) => x.id === r.sub),
     i: () => !r.sub || ["i1", "i2", "i3", "i4"].includes(r.sub),
     repository: () => !r.sub || (["materials", "persons", "groups", "classifications"].includes(r.sub) && (!r.item || !!store.anyRecord(r.item))),
   }[r.view];
-  return ok && !ok() ? { view: r.view, sub: null, item: null } : r;
+  if (ok && !ok()) {
+    // H always opens a section that is in the outline (S3 when present).
+    if (r.view === "h") return { view: "h", sub: s.outline.sections.some((x) => x.id === "S3") ? "S3" : s.outline.sections[0]?.id || null, item: null };
+    return { view: r.view, sub: null, item: null };
+  }
+  return r;
 }
 
 export function go(hash) { location.hash = hash; }
@@ -210,12 +215,18 @@ function restoreDirty(dirty) {
   });
   return n;
 }
+// Unsaved values typed in another view are kept per route until the student returns (§3: nothing is silently overwritten).
+const pending = {};
+const isWork = (id) => id !== "composer-text" && !id.startsWith("reply-");
 export function markDirtyState() {
   const st = document.getElementById("save-state");
   if (!st) return;
-  const dirty = Object.keys(captureDirty()).filter((id) => id !== "composer-text" && !id.startsWith("reply-")).length;
-  st.innerHTML = dirty ? `${icon("pencil")}Unsaved changes` : `${icon("check")}Saved`;
-  st.classList.toggle("is-dirty", !!dirty);
+  const here = Object.keys(captureDirty()).filter(isWork).length;
+  const elsewhere = Object.entries(pending).filter(([k, v]) => k !== lastView && Object.keys(v).some(isWork)).map(([k]) => k);
+  const label = here ? "Unsaved changes" : elsewhere.length ? `Unsaved changes in ${elsewhere.length} other view${elsewhere.length > 1 ? "s" : ""}` : "Saved";
+  st.innerHTML = `${icon(here || elsewhere.length ? "pencil" : "check")}${label}`;
+  st.title = elsewhere.length ? `Return to: ${elsewhere.map((k) => k.replace(/\/null/g, "")).join(", ")}` : "";
+  st.classList.toggle("is-dirty", !!(here || elsewhere.length));
 }
 
 function render() {
@@ -251,6 +262,10 @@ function render() {
   if (lastView !== null && lastView !== key) document.getElementById("main").focus({ preventScroll: false });
   lastView = key;
   if (prevKey === key) restoreDirty(dirty);
+  else {
+    if (prevKey && Object.keys(dirty).some(isWork)) pending[prevKey] = dirty;
+    if (pending[key]) { restoreDirty(pending[key]); delete pending[key]; }
+  }
   markDirtyState();
   const thread = app.querySelector(".thread");
   if (thread) thread.scrollTop = thread.scrollHeight;
@@ -349,7 +364,7 @@ app.addEventListener("click", async (e) => {
   const route = parseRoute(); const view = viewFor(route);
   const ctx = { s: store.get(), route, go, rerender: render };
   if (GLOBAL[name]) { e.preventDefault(); await GLOBAL[name](el, ctx); return; }
-  if (view.actions?.[name]) { e.preventDefault(); view.actions[name](el, ctx); }
+  if (view.actions?.[name]) { e.preventDefault(); view.actions[name](el, ctx); store.persist(); }
 });
 
 app.addEventListener("input", () => markDirtyState());
@@ -361,7 +376,7 @@ app.addEventListener("change", (e) => {
   const route = parseRoute(); const view = viewFor(route);
   const ctx = { s: store.get(), route, go, rerender: render };
   if (GLOBAL[name] && el.type === "checkbox") { GLOBAL[name](el, ctx); return; }
-  if (view.changes?.[name]) view.changes[name](el, ctx);
+  if (view.changes?.[name]) { view.changes[name](el, ctx); store.persist(); }
 });
 
 app.addEventListener("submit", (e) => {
@@ -382,7 +397,7 @@ app.addEventListener("submit", (e) => {
     if (data.text.trim()) { c.replies.push({ author: "student", at: store.now(), text: data.text.trim() }); store.persist(); render(); }
     return;
   }
-  if (view.submits?.[name]) view.submits[name](data, form, ctx);
+  if (view.submits?.[name]) { view.submits[name](data, form, ctx); store.persist(); }
 });
 
 document.addEventListener("keydown", (e) => {

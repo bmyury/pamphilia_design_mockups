@@ -181,7 +181,7 @@ const b = {
               ? `<label class="visually-hidden" for="t-${q.id}">${q.id} text</label><textarea id="t-${q.id}" class="prose-input" rows="2" data-qid="${q.id}">${esc(cur.text)}</textarea>`
               : `<p class="prose">${esc(cur.text) || '<em class="hint">Empty: write your question</em>'}</p>`}
             ${editing ? `<div class="q-edit"><label for="dep-${q.id}">Depends on</label><input id="dep-${q.id}" type="text" class="narrow" data-dep="${q.id}" value="${esc((q.dependsOn || []).join(", "))}">
-              <button class="btn btn-quiet sm" data-action="move-q" data-id="${q.id}" data-dir="-1" ${i === 0 ? "disabled" : ""}>Up<span class="visually-hidden"> ${q.id}</span></button><button class="btn btn-quiet sm" data-action="move-q" data-id="${q.id}" data-dir="1" ${i === qs.length - 1 ? "disabled" : ""}>Down<span class="visually-hidden"> ${q.id}</span></button></div>` : ""}
+              <button class="btn btn-quiet sm" data-action="move-q" data-id="${q.id}" data-dir="-1" ${i === 0 ? "disabled" : ""}>Up<span class="visually-hidden"> ${q.id}</span></button><button class="btn btn-quiet sm" data-action="move-q" data-id="${q.id}" data-dir="1" ${i === qs.length - 1 ? "disabled" : ""}>Down<span class="visually-hidden"> ${q.id}</span></button>${q.versions.length === 1 && !cur.text && !s.procedures.some((p) => p.questionIds.includes(q.id)) ? `<button class="btn btn-quiet sm" data-action="remove-q" data-id="${q.id}">Remove<span class="visually-hidden"> empty question ${q.id}</span></button>` : ""}</div>` : ""}
             <p class="q-meta">${editing ? "" : `${q.dependsOn?.length ? `Depends on ${q.dependsOn.map((d) => `<a href="#q-${d}">${d}</a>`).join(", ")}` : "No dependencies"} · `}v${cur.v} ${cur.note ? `<span class="badge b-open">${icon("pencil")}${esc(cur.note)}</span>` : ""}
               ${flagged ? statusBadge("flagged") : ""}</p>
           </div></li>`;
@@ -199,6 +199,12 @@ const b = {
       ctx.s.questions.push({ id, kind: "intermediate", dependsOn: [], status: "draft", answer: null, versions: [{ v: 1, author: "student", at: store.now(), text: "" }] });
       ctx.s.project.stageStatus.B = "reopened"; ctx.rerender(); document.getElementById(`t-${id}`)?.focus();
     },
+    // Only a never-written question with no linked procedures can be removed; anything else is versioned.
+    "remove-q": (el, ctx) => {
+      ctx.s.questions = ctx.s.questions.filter((q) => q.id !== el.dataset.id);
+      ctx.s.questions.forEach((q) => { if (q.dependsOn?.includes(el.dataset.id)) q.dependsOn = q.dependsOn.filter((x) => x !== el.dataset.id); });
+      dlg.say("B", "system", `Empty question ${el.dataset.id} removed.`); ctx.rerender();
+    },
     "move-q": (el, ctx) => {
       const list = ctx.s.questions; const i = list.findIndex((q) => q.id === el.dataset.id);
       let j = i + Number(el.dataset.dir);
@@ -206,7 +212,7 @@ const b = {
       [list[i], list[j]] = [list[j], list[i]]; dlg.say("B", "system", `${el.dataset.id} moved.`); ctx.rerender();
     },
     "reopen-b": (el, ctx) => { ctx.s.project.stageStatus.B = "reopened"; store.persist(); ctx.rerender(); },
-    "note-keep": (el, ctx) => { ctx.s.reviewNotes.find((n) => n.id === el.dataset.id).status = "declined"; dlg.say("B", "student", "I’ll keep my sequence: Q4 already asks about literary form."); dlg.say("B", "ai", S().B.kept, "reviewer"); ctx.rerender(); },
+    "note-keep": (el, ctx) => { ctx.s.reviewNotes.find((n) => n.id === el.dataset.id).status = "declined"; dlg.say("B", "system", "Student kept the question sequence."); dlg.say("B", "ai", S().B.kept, "reviewer"); ctx.rerender(); },
     "note-add-q": (el, ctx) => {
       const s = ctx.s; const n = s.reviewNotes.find((x) => x.id === el.dataset.id); n.status = "accepted";
       const qs = s.questions; const idx = qs.findIndex((q) => q.id === "Q4");
@@ -395,8 +401,10 @@ const d = {
         else if (AI_SELF_CHECK.test(v)) weak.push(`${p.id} ${dim}`);
       }));
       s.verificationWarnings = weak;
+      const blocked = s.procedures.filter((p) => p.protected && delegated(p)).map((p) => p.id);
       const wantFinal = !!el.dataset.final;
-      const final = wantFinal && !weak.length && !missing.length;
+      const final = wantFinal && !weak.length && !missing.length && !blocked.length;
+      if (wantFinal && blocked.length) dlg.say(key, "system", `Not finalized: ${blocked.join(", ")} ${blocked.length > 1 ? "are" : "is"} non-delegable under course policy but still allocated to AI. Change the responsibility in D2.`);
       s.project.stageStatus.D = final ? "finalized" : "in-progress";
       if (weak.length) dlg.say("D3", "ai", S().D3.aiDoubleCheck, "reviewer", { boundary: "self-verify" });
       if (wantFinal && missing.length) dlg.say(key, "system", `Not finalized: verification plan missing for ${missing.join(", ")}. Complete D3 first.`);
@@ -478,6 +486,7 @@ function d2(s) {
     <tbody>${s.procedures.map((p) => `<tr>
       <th scope="row">${p.id}</th><td>${esc(p.title)} ${p.protected ? `${statusBadge("protected", "Protected task")}<br><span class="hint">${esc(p.protectedReason || "")}</span>` : ""}</td>
       <td><label class="visually-hidden" for="resp-${p.id}">Responsibility for ${p.id}</label>
+        ${p.protected && delegated(p) ? `<p class="form-error">${icon("alert")} Non-delegable under course policy: choose “Student independently” or “Student with AI review”.</p>` : ""}
         <select id="resp-${p.id}" data-action="set-resp" data-pid="${p.id}" ${ro ? "disabled" : ""}>${Object.entries(RESP).map(([k, l]) => `<option value="${k}" ${p.responsibility === k ? "selected" : ""}>${l}</option>`).join("")}</select>
         ${delegated(p) ? `<div class="split">
           <div class="field"><label for="sp-s-${p.id}">${actorBadge("student")} You will</label><textarea id="sp-s-${p.id}" rows="2" data-split="${p.id}:student" ${ro}>${esc(p.split?.student)}</textarea></div>
