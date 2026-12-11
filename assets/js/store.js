@@ -51,7 +51,14 @@ window.addEventListener("storage", (e) => {
   }
 });
 
-export const now = () => new Date().toISOString();
+// Demo clock: continues after the latest seed date (2027-02-05) so new versions
+// sort after the seeded history in chronological views.
+const DEMO_START = Date.parse("2027-02-06T09:00:00Z");
+export const now = () => {
+  if (!state) return new Date(DEMO_START).toISOString();
+  state.clock = Math.max(state.clock || DEMO_START, DEMO_START) + 60000;
+  return new Date(state.clock).toISOString();
+};
 
 // ---- Lookups --------------------------------------------------------------
 export const byId = (list, id) => list.find((x) => x.id === id);
@@ -106,6 +113,17 @@ export function downstreamOf(id) {
     s.claims.filter((c) => c.evidence.includes(id)).forEach((c) => out.add(c.id));
     s.outline.sections.filter((x) => x.findingIds.includes(id)).forEach((x) => out.add(x.id));
   }
+  if (/^M\d/.test(id)) {
+    // A verification change reaches every finding and claim citing the material or its excerpts,
+    // and the outline sections that use those findings.
+    const ids = new Set([id, ...s.excerpts.filter((x) => x.materialId === id).map((x) => x.id)]);
+    const cites = (r) => (r.evidence || []).some((e) => ids.has(e)) || (r.counter || []).some((e) => ids.has(e));
+    const fds = s.findings.filter(cites).map((f) => f.id);
+    fds.forEach((f) => out.add(f));
+    s.claims.filter((c) => cites(current(c)) || cites(c)).forEach((c) => out.add(c.id));
+    s.outline.sections.filter((x) => x.findingIds.some((f) => fds.includes(f))).forEach((x) => out.add(x.id));
+  }
+  if (/^C\d/.test(id)) s.outline.sections.filter((x) => x.findingIds.includes(id)).forEach((x) => out.add(x.id));
   return [...out];
 }
 
@@ -113,7 +131,7 @@ export function flagDownstream(id, cause) {
   const targets = downstreamOf(id);
   targets.forEach((t) => {
     if (!state.flags.some((f) => f.target === t && f.source === id && !f.cleared)) {
-      state.flags.push({ id: `FL${state.flags.length + 1}`, target: t, source: id, cause, at: now(), cleared: false });
+      state.flags.push({ id: nextId(state.flags, "FL"), target: t, source: id, cause, at: now(), cleared: false });
     }
   });
   return targets;
@@ -161,4 +179,29 @@ export function track(obj, changes, author = "student") {
 export function pqText() {
   if (state.assignment.questionMode === "fixed") return state.assignment.fixedQuestion;
   return current(question("PQ")).text;
+}
+
+// Stage statuses for E, F, H and I follow from their records, so they cannot get stuck.
+export function deriveStatus() {
+  const s = state; const st = s.project.stageStatus;
+  const procs = s.procedures;
+  st.E = procs.length && procs.every((p) => p.status === "done") ? "finalized" : procs.some((p) => p.status !== "not-started") ? "in-progress" : "not-started";
+  st.F = s.claims.length && s.claims.every((c) => c.status === "approved") ? "finalized" : s.claims.length || s.groups.length ? "in-progress" : "not-started";
+  const secs = s.outline.sections.map((x) => draft(x.id)).filter(Boolean);
+  st.H = secs.length && secs.every((d) => d.status === "finalized") ? "finalized" : secs.some((d) => current(d).text.trim()) ? "in-progress" : "not-started";
+  st.I = s.project.exported ? "finalized" : s.editSuggestions.some((e) => e.status !== "pending") ? "in-progress" : st.I || "not-started";
+}
+
+// Bibliography entries read identification from the material record, so a card edit
+// reaches the citation. Issues about missing data are computed, not stored.
+export function bibEntry(b) {
+  const m = material(b.materialId);
+  const id = m?.ident || {};
+  const year = (id.date || "").match(/\d{4}/)?.[0] || b.fields.year;
+  const f = { ...b.fields, author: id.creator || b.fields.author, title: id.title || b.fields.title, year };
+  const issues = [...b.issues];
+  if (!f.author) issues.unshift("Creator missing: record it on the material card after checking the original. It is not filled in for you.");
+  const noLoc = state.excerpts.filter((x) => x.materialId === b.materialId && !x.locator).map((x) => x.id);
+  if (noLoc.length && b.cited) issues.unshift(`${noLoc.join(", ")} ${noLoc.length > 1 ? "have" : "has"} no page locator.`);
+  return { ...b, fields: f, issues };
 }

@@ -1325,9 +1325,7 @@
         "publisher": "Indiana University Press",
         "year": "1963"
       },
-      "issues": [
-        "S3 cites two story passages (X2, X3) without page numbers."
-      ]
+      "issues": []
     },
     {
       "id": "B2",
@@ -1377,7 +1375,6 @@
         "year": "1926"
       },
       "issues": [
-        "Creator missing in catalog record: record as ‘unknown artist’ only after you check the original.",
         "Holding institution and identifier must be copied from the catalog record you opened."
       ]
     },

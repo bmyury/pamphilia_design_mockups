@@ -221,7 +221,7 @@ test("15 finalize without feedback", async ({ page }) => {
   const pq = s.questions.find((q) => q.id === "PQ");
   expect(pq.status).toBe("finalized");
   expect(pq.versions).toHaveLength(2);
-  expect(s.dialogue.A.filter((m) => m.actor === "ai")).toHaveLength(2); // no new AI turn needed
+  expect(s.dialogue.A.filter((m) => m.actor === "ai" && m.mode === "reviewer")).toHaveLength(0); // no feedback was required or given
   expect(s.flags.filter((f) => !f.cleared).length).toBeGreaterThan(0); // downstream flagged
   await page.goto("app.html#/b");
   await expect(page.locator(".flag-box")).toContainText("flagged by an upstream change");
@@ -292,4 +292,52 @@ test("extra: free-text replies do not invent judgments", async ({ page }) => {
   await page.locator("#composer-text").fill("Is Q2 too broad?");
   await page.getByRole("button", { name: "Send" }).click();
   await expect(thread(page).locator(".msg-ai").last()).toContainText("no reply prepared");
+});
+
+test("extra: changing a verification decision flags dependent findings and claims", async ({ page }) => {
+  await fresh(page, "app.html#/e/P2");
+  const before = (await state(page)).flags.length;
+  await page.evaluate(() => {
+    const s = JSON.parse(localStorage.getItem("pamphilia.demo.v2"));
+    return s.materials.find((m) => m.id === "M8").verification.decision;
+  }).then((d) => expect(d).toBe("verified"));
+  const form = page.locator('form.vform[data-id="M8"]');
+  await page.locator("details", { has: form }).locator("summary").click();
+  await form.getByRole("radio", { name: "Contradicted", exact: true }).check();
+  await form.getByRole("button", { name: "Record decision" }).click();
+  const s = await state(page);
+  const targets = s.flags.slice(before).map((f) => f.target);
+  expect(targets).toContain("FD2");
+  expect(targets).toContain("C1");
+});
+
+test("extra: Stage D cannot be finalized while a delegated procedure has no verification plan", async ({ page }) => {
+  await fresh(page, "app.html#/d/d1");
+  await page.getByRole("button", { name: "Reopen to revise" }).click();
+  await page.getByText("Add a procedure").click();
+  await page.locator("#np-t").fill("Count bathhouse scenes");
+  await page.getByRole("button", { name: "Add procedure" }).click();
+  await expect(page.locator("#pt-P7")).toBeVisible();
+  await page.goto("app.html#/d/d2");
+  const id = (await state(page)).procedures.at(-1).id;
+  await page.locator(`#resp-${id}`).selectOption("ai");
+  await page.getByRole("button", { name: "Save and finalize" }).click();
+  const s = await state(page);
+  expect(s.project.stageStatus.D).not.toBe("finalized");
+  await expect(thread(page)).toContainText(`verification plan missing for ${id}`);
+});
+
+test("extra: Stage B adds a question and records a dependency", async ({ page }) => {
+  await fresh(page, "app.html#/b");
+  await page.getByRole("button", { name: "Reopen to revise" }).click();
+  const n = await page.locator("textarea[data-qid]").count();
+  await page.getByRole("button", { name: "Add a question" }).click();
+  await expect(page.locator("textarea[data-qid]")).toHaveCount(n + 1);
+  const id = await page.locator("textarea[data-qid]").last().getAttribute("data-qid");
+  await page.locator(`#t-${id}`).fill("Which narrative devices make the failures read as routine?");
+  await page.locator(`#dep-${id}`).fill("Q3");
+  await page.getByRole("button", { name: "Finalize sequence" }).click();
+  const q = (await state(page)).questions.find((x) => x.id === id);
+  expect(q.dependsOn).toEqual(["Q3"]);
+  expect(q.status).toBe("finalized");
 });

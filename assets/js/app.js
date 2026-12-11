@@ -30,7 +30,22 @@ function accessDenied() {
 // ---- Routing ---------------------------------------------------------------
 function parseRoute() {
   const parts = (location.hash.replace(/^#\/?/, "") || "a").split("/");
-  return { view: parts[0], sub: parts[1] || null, item: parts[2] || null };
+  return normalize({ view: parts[0], sub: parts[1] || null, item: parts[2] || null });
+}
+
+// Unknown ids fall back to the view's default item instead of breaking the view.
+function normalize(r) {
+  const s = store.get();
+  if (!s) return r;
+  const ok = {
+    d: () => !r.sub || ["d1", "d2", "d3"].includes(r.sub),
+    e: () => !r.sub || !!store.procedure(r.sub),
+    f: () => !r.sub || (r.sub === "claim" && (!r.item || !!store.claim(r.item))),
+    h: () => !r.sub || !!store.draft(r.sub),
+    i: () => !r.sub || ["i1", "i2", "i3", "i4"].includes(r.sub),
+    repository: () => !r.sub || (["materials", "persons", "groups", "classifications"].includes(r.sub) && (!r.item || !!store.anyRecord(r.item))),
+  }[r.view];
+  return ok && !ok() ? { view: r.view, sub: null, item: null } : r;
 }
 
 export function go(hash) { location.hash = hash; }
@@ -205,6 +220,7 @@ export function markDirtyState() {
 
 function render() {
   const s = store.get();
+  store.deriveStatus();
   const prevKey = lastView;
   const dirty = captureDirty();
   const route = parseRoute();
@@ -294,17 +310,18 @@ const GLOBAL = {
 
 function exportDoc() {
   const s = store.get();
-  const words = s.drafts.reduce((n, d) => n + store.wordCount(store.current(d).text), 0);
+  s.project.exported = true; store.persist();
+  const words = s.outline.sections.reduce((n, x) => n + store.wordCount(store.current(store.draft(x.id)).text), 0);
   const warnings = [
     ...s.materials.filter((m) => m.verification && ["pending", "unverified", "partly"].includes(m.verification.decision)).map((m) => `${m.id} ${m.ident.title}: ${m.verification.decision}`),
     ...s.findings.filter((f) => f.status !== "established").map((f) => `${f.id}: ${f.status}`),
-    ...s.bibliography.flatMap((b) => b.issues.map((i) => `${b.id}: ${i}`)),
+    ...s.bibliography.map(store.bibEntry).flatMap((b) => b.issues.map((i) => `${b.id}: ${i}`)),
   ];
   const body = s.outline.sections.map((sec) => {
     const d = store.draft(sec.id);
     return `<h2>${esc(sec.title)}</h2><p>${esc(store.current(d).text)}</p>`;
   }).join("");
-  const bib = s.bibliography.filter((b) => b.cited).map((b) => `<p>${esc(Object.values(b.fields).filter(Boolean).join(", "))}${b.issues.length ? " [CHECK: " + esc(b.issues.join(" ")) + "]" : ""}</p>`).join("");
+  const bib = s.bibliography.map(store.bibEntry).filter((b) => b.cited).map((b) => `<p>${esc(Object.values(b.fields).filter(Boolean).join(", "))}${b.issues.length ? " [CHECK: " + esc(b.issues.join(" ")) + "]" : ""}</p>`).join("");
   const html = `<html><head><meta charset="utf-8"><title>${esc(s.project.title)}</title></head><body><h1>${esc(s.project.title)}</h1>${body}<h2>Bibliography</h2>${bib}<p>Word count: ${words} (limit ${s.assignment.wordLimit}).</p><h2>Unresolved verification and citation warnings</h2><ul>${warnings.map((w) => `<li>${esc(w)}</li>`).join("")}</ul><p><em>Demo export: HTML saved with a .doc extension, not DOCX. Exported from Pamphilia demo. No grade was sent to the course; submit this file through your course assignment.</em></p></body></html>`;
   const blob = new Blob([html], { type: "application/msword" });
   const a = document.createElement("a");

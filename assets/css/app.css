@@ -314,3 +314,9 @@ textarea[readonly], input[readonly] { background: var(--chrome); border-style: d
 .proc-table td.proc-cell { min-width: 240px; }
 .proc-ro .prose-sm { display: block; margin-top: 2px; }
 .proc-table td:nth-child(5) { min-width: 200px; }
+
+.q-edit { display: flex; gap: var(--s2); align-items: center; flex-wrap: wrap; margin-top: var(--s1); font-size: var(--fs-sm); }
+.q-edit label { display: inline; margin: 0; font-weight: 600; color: var(--ink-2); }
+.q-edit input { width: 120px; min-width: 0; padding: 3px 8px; }
+.answer .btn { justify-self: start; }
+.pgroup .inline-form select { width: auto; }

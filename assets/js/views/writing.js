@@ -14,7 +14,7 @@ const g = {
   title: () => "G · Argument and outline",
   thread: () => "G", script: () => "G", mode: () => "reviewer",
   opening: () => S().G.open,
-  anchors: ({ s }) => s.outline.sections.map((x) => x.id),
+  anchors: ({ s }) => ["G", ...s.outline.sections.map((x) => x.id)],
   drawerActions: () => [
     { id: "feedback", label: "Ask for feedback", run: () => dlg.say("G", "ai", S().G.feedback, "reviewer") },
     { id: "outline", label: "How should I outline?", run: () => dlg.say("G", "ai", S().G.outline, "tutor") },
@@ -33,12 +33,14 @@ const g = {
         <ol class="outline">${o.sections.map((x, i) => `<li class="osec ${store.openFlags(x.id).length ? "is-flagged" : ""}">
           <div class="osec-head"><span class="q-id">${x.id}</span>
             <label class="visually-hidden" for="ot-${x.id}">Section ${x.id} title</label><input id="ot-${x.id}" name="title-${x.id}" type="text" value="${esc(x.title)}" ${ro}>
-            <span class="btn-row"><button class="btn btn-quiet sm" type="button" data-action="move" data-id="${x.id}" data-dir="-1" ${i === 0 || ro ? "disabled" : ""}>Move up<span class="visually-hidden"> ${x.id}</span></button><button class="btn btn-quiet sm" type="button" data-action="move" data-id="${x.id}" data-dir="1" ${i === o.sections.length - 1 || ro ? "disabled" : ""}>Move down<span class="visually-hidden"> ${x.id}</span></button></span></div>
+            <span class="btn-row"><button class="btn btn-quiet sm" type="button" data-action="move" data-id="${x.id}" data-dir="-1" ${i === 0 || ro ? "disabled" : ""}>Move up<span class="visually-hidden"> ${x.id}</span></button><button class="btn btn-quiet sm" type="button" data-action="move" data-id="${x.id}" data-dir="1" ${i === o.sections.length - 1 || ro ? "disabled" : ""}>Move down<span class="visually-hidden"> ${x.id}</span></button>${ro ? "" : `<button class="btn btn-quiet sm" type="button" data-action="omit-sec" data-id="${x.id}">Omit<span class="visually-hidden"> ${x.id}</span></button>`}</span></div>
           <div class="field"><label for="of-${x.id}">What this section establishes for the reader</label><input id="of-${x.id}" name="fn-${x.id}" type="text" value="${esc(x.function)}" ${ro}></div>
           <div class="osec-meta"><div class="field budget"><label for="ob-${x.id}">Words</label><input id="ob-${x.id}" name="budget-${x.id}" type="text" inputmode="numeric" value="${x.budget}" ${ro}></div>
           <div><span class="hint">Findings and claims used:</span> <ul class="ev-inline">${x.findingIds.map((id) => `${evidenceChip(id).replace("</li>", "")}${ro ? "" : ` <button type="button" class="btn btn-quiet sm" data-action="unlink" data-sec="${x.id}" data-id="${id}">Unlink<span class="visually-hidden"> ${id} from ${x.id}</span></button>`}</li>`).join("") || "<li class='hint'>none</li>"}</ul>
             ${ro ? "" : `<label class="visually-hidden" for="lk-${x.id}">Link a finding or claim to ${x.id}</label><select id="lk-${x.id}" class="link-sel"><option value="">Link a finding or claim…</option>${[...s.findings.map((f) => f.id), ...s.claims.map((c) => c.id)].filter((id) => !x.findingIds.includes(id)).map((id) => `<option value="${id}">${esc(store.recordLabel(id).slice(0, 70))}</option>`).join("")}</select> <button type="button" class="btn btn-quiet sm" data-action="link" data-sec="${x.id}">Link<span class="visually-hidden"> to ${x.id}</span></button>`}</div></div>
         </li>`).join("")}</ol>
+        ${ro ? "" : `<p><button class="btn" type="button" data-action="add-sec">Add a section</button></p>`}
+        ${(o.omitted || []).length ? `<p class="hint">Omitted sections (drafts kept): ${o.omitted.map((x) => `${x.id} ${esc(x.title)}${ro ? "" : ` <button class="btn btn-quiet sm" type="button" data-action="restore-sec" data-id="${x.id}">Restore<span class="visually-hidden"> ${x.id}</span></button>`}`).join("; ")}</p>` : ""}
         <p class="budget-sum">Planned ${budget} words of ${s.assignment.wordLimit} ${budget > s.assignment.wordLimit ? statusBadge("flagged", "Over the limit") : statusBadge("done", "Within limit")}</p>
         ${o.history?.length ? `<p class="hint">${o.history.length} earlier outline version${o.history.length > 1 ? "s" : ""} kept.</p>` : ""}
         <p><a href="#/f">Return to synthesis</a></p>
@@ -60,6 +62,22 @@ const g = {
     unlink: (el, ctx) => {
       const sec = ctx.s.outline.sections.find((x) => x.id === el.dataset.sec);
       store.track(sec, { findingIds: sec.findingIds.filter((x) => x !== el.dataset.id) }); ctx.rerender();
+    },
+    "add-sec": (el, ctx) => {
+      const o = ctx.s.outline;
+      const id = store.nextId([...ctx.s.drafts], "S");
+      store.track(o, { sections: [...o.sections, { id, title: "New section", function: "", findingIds: [], budget: 0 }] });
+      ctx.s.drafts.push({ id, status: "not-started", versions: [{ v: 1, author: "student", at: store.now(), text: "" }] });
+      ctx.s.project.stageStatus.G = "in-progress"; ctx.rerender(); document.getElementById(`ot-${id}`)?.focus();
+    },
+    "omit-sec": (el, ctx) => {
+      const o = ctx.s.outline; const sec = o.sections.find((x) => x.id === el.dataset.id);
+      store.track(o, { sections: o.sections.filter((x) => x !== sec), omitted: [...(o.omitted || []), sec] });
+      dlg.say("G", "system", `${sec.id} omitted from the outline. Its draft is kept and can be restored.`); ctx.rerender();
+    },
+    "restore-sec": (el, ctx) => {
+      const o = ctx.s.outline; const sec = o.omitted.find((x) => x.id === el.dataset.id);
+      store.track(o, { sections: [...o.sections, sec], omitted: o.omitted.filter((x) => x !== sec) }); ctx.rerender();
     },
     move: (el, ctx) => {
       const secs = ctx.s.outline.sections; const i = secs.findIndex((x) => x.id === el.dataset.id); const j = i + Number(el.dataset.dir);
@@ -92,7 +110,14 @@ const h = {
   drawerActions: (ctx) => {
     const key = `H:${ctx.route.sub || "S3"}`;
     return [
-      { id: "feedback", label: "Ask for feedback", run: () => dlg.say(key, "ai", S().H.feedback, "reviewer") },
+      { id: "feedback", label: "Ask for feedback", run: ({ s }) => {
+        // Detailed scripted feedback exists for S3 only; other sections get facts computed from the record.
+        const sid = ctx.route.sub || "S3";
+        if (sid === "S3") return dlg.say(key, "ai", S().H.feedback, "reviewer");
+        const sec = s.outline.sections.find((x) => x.id === sid);
+        const words = store.wordCount(store.current(store.draft(sid)).text);
+        dlg.say(key, "ai", `${sid}: ${words} of ${sec.budget} words; ${sec.findingIds.length} finding${sec.findingIds.length === 1 ? "" : "s"} or claims linked (${sec.findingIds.join(", ") || "none"}). Stated function: “${sec.function}” Check that each sentence serves that function. Scripted demo: detailed feedback is prepared for S3 only.`, "reviewer");
+      } },
       { id: "stuck", label: "I’m stuck", run: () => dlg.say(key, "ai", S().H.stuck, "tutor") },
     ];
   },
@@ -105,7 +130,7 @@ const h = {
     const comments = s.comments.filter((c) => c.anchor.id === id);
     const evIds = [...new Set(sec.findingIds.flatMap((f) => store.anyRecord(f)?.evidence || []))];
     const matIds = new Set(evIds.map((e) => (/^X/.test(e) ? store.excerpt(e).materialId : e)).filter((e) => /^M/.test(e)));
-    const cites = s.bibliography.filter((b) => matIds.has(b.materialId));
+    const cites = s.bibliography.map(store.bibEntry).filter((b) => matIds.has(b.materialId));
     return `${stageHead("H", "Independent writing", "Write each section in your own words. Notes and selected sources are beside the editor. No AI drafting or paragraph completion.")}
       <nav class="subtabs" aria-label="Sections"><ul>${s.outline.sections.map((x) => `<li><a href="#/h/${x.id}" ${x.id === id ? 'aria-current="page"' : ""}>${x.id} ${esc(x.title)}</a></li>`).join("")}</ul></nav>
       <div class="write-grid">
@@ -196,7 +221,7 @@ function applySuggestion(ctx, id, status, text) {
   const replacement = status === "modified" ? text : es.suggested;
   if (!cur.includes(es.original)) { es.status = "stale"; store.persist(); ctx.rerender(); return; }
   store.addVersion(d, { text: cur.replace(es.original, replacement), note: status === "modified" ? `Student modified suggestion ${es.id}` : `Student accepted suggestion ${es.id}` });
-  es.status = status; es.result = replacement;
+  es.status = status; es.result = replacement; es.version = store.current(d).v; es.at = store.current(d).at;
   store.persist(); ctx.rerender();
 }
 
@@ -231,7 +256,7 @@ function i4({ s }) {
   return `<p>Citations are built from verified or student-provided metadata. Missing details are flagged, never filled in.</p>
     <div class="table-wrap" tabindex="0"><table><caption>Bibliography check (${esc(s.assignment.citationStyle)})</caption>
       <thead><tr><th scope="col">Entry</th><th scope="col">Source record</th><th scope="col">Use</th><th scope="col">Issues</th></tr></thead>
-      <tbody>${s.bibliography.map((b) => { const m = store.material(b.materialId); return `<tr>
+      <tbody>${s.bibliography.map(store.bibEntry).map((b) => { const m = store.material(b.materialId); return `<tr>
         <td>${b.fields.author ? esc(b.fields.author) + ". " : '<span class="badge b-warn">' + icon("alert") + "Creator missing</span> "}<cite>${esc(b.fields.title)}</cite>${b.fields.container ? ". In " + esc(b.fields.container) : ""}${b.fields.pages ? ", " + esc(b.fields.pages) : ""}${b.fields.place ? ". " + esc(b.fields.place) : ""}${b.fields.publisher ? ": " + esc(b.fields.publisher) : ""}${b.fields.year ? ", " + esc(b.fields.year) : ""}.</td>
         <td><a href="#/repository/materials/${m.id}">${m.id}</a> ${m.verification ? statusBadge(m.verification.decision) : statusBadge(m.access.status)}</td>
         <td>${b.cited ? "Cited" : "Consulted, not cited"}</td>

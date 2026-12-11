@@ -93,7 +93,7 @@
   },
   "I": {
     "I1": "Read your essay as a whole. Would you like feedback on the argument and structure?",
-    "I1feedback": "Thesis and conclusion align with the principal question. S4 introduces “double object” of comedy, which the thesis does not anticipate; either add it to the thesis or limit S4. Location: S4, sentence 4.",
+    "I1feedback": "Thesis and conclusion align with the principal question. The thesis names the narration (“narrated as if this were normal”) but not S4’s claim that the narrator is himself a second object of the comedy; either state that in the thesis or limit S4. Location: S4, sentence 4.",
     "I2": "Your draft is {actual} words; the requirement is {target}. Would you like to identify places where it could be shortened?",
     "I2over": "You need to remove at least {excess} words. I can identify passages to condense or remove and explain the consequences for the argument. Would you prefer to review repetitions first or the balance of historical context and analysis?",
     "I2under": "Your draft is within the limit by {spare} words. No cuts are needed for length.",

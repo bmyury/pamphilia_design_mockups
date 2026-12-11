@@ -134,7 +134,9 @@ const a = {
       } else {
         dlg.say("A", "system", `Principal question finalized without changes (v${store.current(pq).v}).`);
       }
+      if (!store.current(pq).text.trim()) { dlg.say("A", "system", "Write the principal question before finalizing."); ctx.rerender(); return; }
       pq.status = "finalized"; ctx.s.project.stageStatus.A = "finalized";
+      dlg.say("A", "ai", S().A.finalize, "tutor");
       store.persist(); ctx.rerender();
     },
   },
@@ -169,7 +171,7 @@ const b = {
         <p>${esc(n.text)}</p>
         ${n.status === "open" ? `<div class="btn-row"><button class="btn" data-action="note-add-q" data-id="${n.id}">Add a question myself</button><button class="btn btn-quiet" data-action="note-keep" data-id="${n.id}">Keep my sequence</button></div><p class="hint">The reviewer does not edit your questions.</p>` : ""}
       </aside>`).join("")}
-      <ol class="q-list">${qs.map((q) => {
+      <ol class="q-list">${qs.map((q, i) => {
         const cur = store.current(q);
         const flagged = store.openFlags(q.id).length;
         return `<li class="q-item ${flagged ? "is-flagged" : ""}" id="q-${q.id}">
@@ -178,30 +180,50 @@ const b = {
             ${editing
               ? `<label class="visually-hidden" for="t-${q.id}">${q.id} text</label><textarea id="t-${q.id}" class="prose-input" rows="2" data-qid="${q.id}">${esc(cur.text)}</textarea>`
               : `<p class="prose">${esc(cur.text) || '<em class="hint">Empty: write your question</em>'}</p>`}
-            <p class="q-meta">${q.dependsOn?.length ? `Depends on ${q.dependsOn.map((d) => `<a href="#q-${d}">${d}</a>`).join(", ")}` : "No dependencies"}
-              · v${cur.v} ${cur.note ? `<span class="badge b-open">${icon("pencil")}${esc(cur.note)}</span>` : ""}
+            ${editing ? `<div class="q-edit"><label for="dep-${q.id}">Depends on</label><input id="dep-${q.id}" type="text" class="narrow" data-dep="${q.id}" value="${esc((q.dependsOn || []).join(", "))}">
+              <button class="btn btn-quiet sm" data-action="move-q" data-id="${q.id}" data-dir="-1" ${i === 0 ? "disabled" : ""}>Up<span class="visually-hidden"> ${q.id}</span></button><button class="btn btn-quiet sm" data-action="move-q" data-id="${q.id}" data-dir="1" ${i === qs.length - 1 ? "disabled" : ""}>Down<span class="visually-hidden"> ${q.id}</span></button></div>` : ""}
+            <p class="q-meta">${editing ? "" : `${q.dependsOn?.length ? `Depends on ${q.dependsOn.map((d) => `<a href="#q-${d}">${d}</a>`).join(", ")}` : "No dependencies"} · `}v${cur.v} ${cur.note ? `<span class="badge b-open">${icon("pencil")}${esc(cur.note)}</span>` : ""}
               ${flagged ? statusBadge("flagged") : ""}</p>
           </div></li>`;
       }).join("")}</ol>
       <div class="btn-row art-foot">
         ${editing
-          ? `<button class="btn btn-primary" data-action="save-b">Finalize sequence</button>`
+          ? `<button class="btn" data-action="add-q">Add a question</button><button class="btn btn-primary" data-action="save-b">Finalize sequence</button>`
           : `<button class="btn" data-action="reopen-b">Reopen to revise</button><a class="btn btn-primary" href="#/c">Continue to Stage C</a>`}
       </div>`;
   },
   actions: {
     "clear-flag": clearFlagAction,
+    "add-q": (el, ctx) => {
+      const id = store.nextId(ctx.s.questions.filter((q) => q.kind === "intermediate"), "Q");
+      ctx.s.questions.push({ id, kind: "intermediate", dependsOn: [], status: "draft", answer: null, versions: [{ v: 1, author: "student", at: store.now(), text: "" }] });
+      ctx.s.project.stageStatus.B = "reopened"; ctx.rerender(); document.getElementById(`t-${id}`)?.focus();
+    },
+    "move-q": (el, ctx) => {
+      const list = ctx.s.questions; const i = list.findIndex((q) => q.id === el.dataset.id);
+      let j = i + Number(el.dataset.dir);
+      if (j < 0 || j >= list.length || list[j].kind !== "intermediate") return;
+      [list[i], list[j]] = [list[j], list[i]]; dlg.say("B", "system", `${el.dataset.id} moved.`); ctx.rerender();
+    },
     "reopen-b": (el, ctx) => { ctx.s.project.stageStatus.B = "reopened"; store.persist(); ctx.rerender(); },
     "note-keep": (el, ctx) => { ctx.s.reviewNotes.find((n) => n.id === el.dataset.id).status = "declined"; dlg.say("B", "student", "I’ll keep my sequence: Q4 already asks about literary form."); dlg.say("B", "ai", S().B.kept, "reviewer"); ctx.rerender(); },
     "note-add-q": (el, ctx) => {
       const s = ctx.s; const n = s.reviewNotes.find((x) => x.id === el.dataset.id); n.status = "accepted";
       const qs = s.questions; const idx = qs.findIndex((q) => q.id === "Q4");
-      const id = `Q${qs.filter((q) => q.kind === "intermediate").length + 1}`;
+      const id = store.nextId(qs.filter((q) => q.kind === "intermediate"), "Q");
       qs.splice(idx, 0, { id, kind: "intermediate", dependsOn: ["Q3"], status: "draft", versions: [{ v: 1, author: "student", at: store.now(), text: "", note: "Added after AI review" }] });
       s.project.stageStatus.B = "reopened"; store.persist(); ctx.rerender();
       document.getElementById(`t-${id}`)?.focus();
     },
     "save-b": (el, ctx) => {
+      const empty = [...document.querySelectorAll("textarea[data-qid]")].filter((ta) => !ta.value.trim()).map((ta) => ta.dataset.qid);
+      if (empty.length) { dlg.say("B", "system", `Not finalized: ${empty.join(", ")} ${empty.length > 1 ? "are" : "is"} empty. Write ${empty.length > 1 ? "them" : "it"} or ask to remove ${empty.length > 1 ? "them" : "it"}.`); document.body.classList.add("drawer-open"); ctx.rerender(); return; }
+      const known = new Set(ctx.s.questions.map((q) => q.id));
+      document.querySelectorAll("input[data-dep]").forEach((inp) => {
+        const q = store.question(inp.dataset.dep);
+        const deps = inp.value.split(/[,\s]+/).filter((x) => x && known.has(x) && x !== q.id);
+        if (store.track(q, { dependsOn: deps })) store.flagDownstream(q.id, `${q.id} dependencies changed.`);
+      });
       document.querySelectorAll("textarea[data-qid]").forEach((ta) => {
         const q = store.question(ta.dataset.qid); const t = ta.value.trim();
         if (t !== store.current(q).text) { store.addVersion(q, { text: t, note: store.current(q).note }); store.flagDownstream(q.id, `${q.id} revised.`); }
@@ -301,6 +323,7 @@ const RESP = {
   ai: "AI performs a defined procedure",
 };
 const delegated = (p) => p.responsibility === "shared" || p.responsibility === "ai";
+const AI_SELF_CHECK = /(ask|get|have)\s+(the\s+)?ai\b.*\b(check|confirm|verify)|ai\s+(double[- ]?)?check|double[- ]?check with ai/i;
 
 const d = {
   stage: "D", owns: ["P"],
@@ -343,11 +366,11 @@ const d = {
     },
     "save-d": (el, ctx) => {
       const s = ctx.s; const tab = ctx.route.sub || "d1"; const key = tab.toUpperCase();
-      let weak = [];
+      const blank = (v) => (v.trim() === "" ? null : v);
       if (tab === "d1") {
         document.querySelectorAll("[data-pf]").forEach((inp) => {
           const [pid, field] = inp.dataset.pf.split(":"); const p = store.procedure(pid);
-          const v = field === "questionIds" || field === "dependsOn" ? inp.value.split(/[,\s]+/).filter(Boolean) : inp.value;
+          const v = field === "questionIds" || field === "dependsOn" ? inp.value.split(/[,\s]+/).filter(Boolean) : ["existing", "gap"].includes(field) ? blank(inp.value) : inp.value;
           if (store.track(p, { [field]: v })) store.flagDownstream(pid, `${pid} ${field} revised.`);
         });
       }
@@ -361,15 +384,24 @@ const d = {
         document.querySelectorAll("[data-vp]").forEach((ta) => {
           const [pid, dim] = ta.dataset.vp.split(":"); const p = store.procedure(pid);
           store.track(p, { verification: { ...(p.verification || {}), [dim]: ta.value } });
-          if (/(ask|get|have)\s+(the\s+)?ai\b.*\b(check|confirm|verify)|ai\s+(double[- ]?)?check|double[- ]?check with ai/i.test(ta.value)) weak.push(`${pid} ${dim}`);
         });
-        s.verificationWarnings = weak;
       }
-      const final = !!el.dataset.final && !weak.length;
+      // Verification checks run on the whole plan, whichever tab saves (§8 D3).
+      const dims = ["accuracy", "relevance", "adequacy"];
+      const weak = []; const missing = [];
+      s.procedures.filter(delegated).forEach((p) => dims.forEach((dim) => {
+        const v = p.verification?.[dim] || "";
+        if (!v.trim()) missing.push(`${p.id} ${dim}`);
+        else if (AI_SELF_CHECK.test(v)) weak.push(`${p.id} ${dim}`);
+      }));
+      s.verificationWarnings = weak;
+      const wantFinal = !!el.dataset.final;
+      const final = wantFinal && !weak.length && !missing.length;
       s.project.stageStatus.D = final ? "finalized" : "in-progress";
       if (weak.length) dlg.say("D3", "ai", S().D3.aiDoubleCheck, "reviewer", { boundary: "self-verify" });
-      else dlg.say(key, "system", `${key} saved${final ? "; plan finalized" : ""}.`);
+      if (wantFinal && missing.length) dlg.say(key, "system", `Not finalized: verification plan missing for ${missing.join(", ")}. Complete D3 first.`);
       if (final) dlg.say(key, "ai", S().D3.finalize, "tutor");
+      else if (!weak.length) dlg.say(key, "ai", S()[key].finalize, "tutor");
       ctx.rerender();
     },
   },

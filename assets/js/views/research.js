@@ -30,14 +30,26 @@ const e = {
   script: () => "E",
   mode: ({ route }) => (isDelegated(store.procedure(route.sub || "P2")) ? "research-assistant" : "tutor"),
   opening: () => S().E.open,
-  anchors: ({ route }) => [route.sub || "P2", ...store.get().findings.filter((f) => f.procedureIds.includes(route.sub || "P2")).map((f) => f.id)],
+  anchors: ({ route }) => {
+    const pid = route.sub || "P2";
+    const s = store.get();
+    const mats = [...(s.aiOperations.filter((o) => o.procedureId === pid).flatMap((o) => o.results || [])), ...(store.procedure(pid).materialIds || [])];
+    return [pid, ...mats, ...s.findings.filter((f) => f.procedureIds.includes(pid)).map((f) => f.id)];
+  },
   drawerActions: (ctx) => {
     const key = `E:${ctx.route.sub || "P2"}`;
     return [
       { id: "e1", label: "E1 Object analysis", run: () => dlg.say(key, "ai", S().E.open, "tutor") },
       { id: "e2", label: "E2 Contexts", run: () => dlg.say(key, "ai", S().E.E2, "tutor") },
       { id: "e3", label: "E3 Relate object and context", run: () => dlg.say(key, "ai", S().E.E3, "reviewer") },
-      { id: "feedback", label: "Feedback on my findings", run: () => dlg.say(key, "ai", S().E.feedback, "reviewer") },
+      { id: "feedback", label: "Feedback on my findings", run: ({ s }) => {
+        const pid = ctx.route.sub || "P2";
+        if (pid === "P5") return dlg.say(key, "ai", S().E.feedback, "reviewer");
+        const fds = s.findings.filter((f) => f.procedureIds.includes(pid));
+        dlg.say(key, "ai", fds.length
+          ? `${pid} has ${fds.length} finding${fds.length > 1 ? "s" : ""}: ${fds.map((f) => `${f.id} (${f.status}, ${f.evidence.length} record${f.evidence.length === 1 ? "" : "s"})`).join("; ")}. For each, does the cited evidence show what the sentence claims, and are the limits stated? Scripted demo: detailed feedback is prepared for P5 only.`
+          : `${pid} has no findings yet. Record what you observed before asking for feedback.`, "reviewer");
+      } },
       ...(isDelegated(store.procedure(ctx.route.sub || "P2")) ? [{ id: "delegate", label: "Delegate a task", run: () => dlg.say(key, "ai", `${S().E.delegate} Agreed scope from your plan: ${store.procedure(ctx.route.sub || "P2").split?.ai || "not specified"}.`, "research-assistant") }] : []),
     ];
   },
@@ -67,6 +79,11 @@ const e = {
             ${newFindingForm(p, s)}
           </section>
           ${s.unresolved.filter((u) => u.procedureId === p.id).length ? `<section aria-labelledby="un-h"><h2 id="un-h">Unresolved</h2><ul>${s.unresolved.filter((u) => u.procedureId === p.id).map((u) => `<li>${statusBadge("open")} ${esc(u.text)}</li>`).join("")}</ul></section>` : ""}
+          <section aria-labelledby="pst-h"><h2 id="pst-h">Procedure status</h2>
+            <p>${statusBadge(p.status)} ${p.status === "done"
+              ? `<button class="btn" data-action="proc-reopen" data-id="${p.id}">Reopen ${p.id}</button>`
+              : `<button class="btn" data-action="proc-done" data-id="${p.id}">Mark ${p.id} complete</button>`}</p>
+          </section>
           <section aria-labelledby="ans-h"><h2 id="ans-h">Answer the question in your own words</h2>
             <p class="hint">When the procedures for a question are complete, answer it. The system organizes records; it does not compose the answer.</p>
             ${p.questionIds.filter((q) => store.question(q)).map((qid) => { const q = store.question(qid); return `<form data-action="answer" data-qid="${qid}" class="answer">
@@ -80,6 +97,14 @@ const e = {
       </div>`;
   },
   actions: {
+    "proc-done": (el, ctx) => {
+      const p = store.procedure(el.dataset.id);
+      const open = ctx.s.materials.filter((m) => (p.materialIds || []).concat(ctx.s.aiOperations.filter((o) => o.procedureId === p.id).flatMap((o) => o.results)).includes(m.id) && m.verification && ["pending"].includes(m.verification.decision));
+      store.track(p, { status: "done" });
+      dlg.say(`E:${p.id}`, "system", `${p.id} marked complete${open.length ? `; ${open.map((m) => m.id).join(", ")} still awaiting a verification decision and stay out of established findings` : ""}.`);
+      ctx.rerender();
+    },
+    "proc-reopen": (el, ctx) => { store.track(store.procedure(el.dataset.id), { status: "in-progress" }); ctx.rerender(); },
     "clear-flag": clearFlagAction,
     "ask-ai-confirm": (el, ctx) => {
       const key = `E:${ctx.route.sub || "P2"}`;
@@ -99,8 +124,13 @@ const e = {
         return;
       }
       if (["verified", "partly"].includes(data.decision) && !data.accuracy.trim()) { err.textContent = "Describe the check you performed on the original source."; return; }
+      const prevDecision = m.verification?.decision;
       store.track(m, { verification: { decision: data.decision, by: "student", at: store.now(), accuracy: data.accuracy, relevance: data.relevance, adequacy: data.adequacy } });
       dlg.say(key, "system", `${m.id} recorded as ${DECISIONS.find((x) => x[0] === data.decision)[1].toLowerCase()} by the student.`);
+      if (prevDecision && prevDecision !== data.decision) {
+        const hit = store.flagDownstream(m.id, `${m.id} verification changed from ${prevDecision} to ${data.decision}.`);
+        if (hit?.length) dlg.say(key, "system", `Flagged for review: ${hit.join(", ")}. Nothing was changed automatically.`);
+      }
       if (data.decision !== "verified") dlg.say(key, "ai", S().E.sufficiency, "tutor");
       store.persist(); ctx.rerender();
     },
@@ -191,7 +221,7 @@ function reviseFinding(data, form, ctx, threadKey) {
   const weak = f.evidence.filter((id) => { const r = store.anyRecord(id); return r?.verification && r.verification.decision !== "verified"; });
   if (status === "established" && weak.length) {
     status = "hypothesis";
-    form.querySelector(".form-error").textContent = `${weak.join(", ")} not verified: kept as a hypothesis.`;
+    dlg.say(threadKey, "system", `${f.id} kept as a hypothesis: ${weak.join(", ")} ${weak.length > 1 ? "are" : "is"} not verified.`);
   }
   if (store.track(f, { text: data.text.trim(), status, limits: data.limits || null })) {
     store.flagDownstream(f.id, `${f.id} revised.`);
@@ -239,6 +269,11 @@ const f = {
           s.reviewNotes = s.reviewNotes || [];
           const cid = ctx.route.item || "C1";
           const id = `RN-${cid}`;
+          const cur = store.current(store.claim(cid));
+          if (!cur.text.trim() || !store.claim(cid).evidence.length) {
+            dlg.say(key, "ai", "There is nothing to review yet: write the claim and select at least one supporting record.", "reviewer");
+            return;
+          }
           if (s.reviewNotes.some((n) => n.id === id)) {
             dlg.say(key, "ai", dlg.fill(S().F.secondReview, { ids: store.claim(cid).evidence.join(", ") || "no evidence selected" }), "reviewer");
             return;
@@ -261,7 +296,11 @@ const f = {
   actions: {
     "clear-flag": clearFlagAction,
     "remove-member": (el, ctx) => { const g = ctx.s.groups.find((x) => x.id === el.dataset.g); g.memberIds = g.memberIds.filter((m) => m !== el.dataset.m); store.persist(); ctx.rerender(); },
-    "delete-group": (el, ctx) => { ctx.s.groups = ctx.s.groups.filter((x) => x.id !== el.dataset.g); store.persist(); ctx.rerender(); },
+    // Two steps; the group is kept as discarded (with members and memo) and can be restored.
+    "delete-group": (el, ctx) => { ctx.s.confirmDiscard = el.dataset.g; ctx.rerender(); document.querySelector(`[data-action="confirm-discard"][data-g="${el.dataset.g}"]`)?.focus(); },
+    "cancel-discard": (el, ctx) => { ctx.s.confirmDiscard = null; ctx.rerender(); },
+    "confirm-discard": (el, ctx) => { store.track(ctx.s.groups.find((x) => x.id === el.dataset.g), { discarded: true }); ctx.s.confirmDiscard = null; ctx.rerender(); },
+    "restore-group": (el, ctx) => { store.track(ctx.s.groups.find((x) => x.id === el.dataset.g), { discarded: false }); ctx.rerender(); },
     "reopen-claim": (el, ctx) => { const c = store.claim(el.dataset.id); c.status = "reopened"; dlg.say(`F:${c.id}`, "system", `${c.id} reopened.`); ctx.rerender(); },
     "note-addressed": (el, ctx) => { const n = ctx.s.reviewNotes.find((x) => x.id === el.dataset.id); n.status = "accepted"; dlg.say(`F:${n.target}`, "student", "I consider this point addressed."); ctx.rerender(); },
     "new-claim": (el, ctx) => {
@@ -280,8 +319,12 @@ const f = {
     "revise-finding": (data, form, ctx) => reviseFinding(data, form, ctx, "F"),
     "to-outline": (data, form, ctx) => {
       const sec = ctx.s.outline.sections.find((x) => x.id === data.section);
-      if (!sec.findingIds.includes(form.dataset.id)) sec.findingIds.push(form.dataset.id);
-      dlg.say(`F:${form.dataset.id}`, "system", `${form.dataset.id} linked to outline section ${sec.id}. The outline is not rewritten.`);
+      if (ctx.s.project.stageStatus.G === "finalized") {
+        dlg.say(`F:${form.dataset.id}`, "system", "The outline is finalized. Reopen Stage G to link this claim.");
+        document.body.classList.add("drawer-open"); ctx.rerender(); return;
+      }
+      if (!sec.findingIds.includes(form.dataset.id)) store.track(sec, { findingIds: [...sec.findingIds, form.dataset.id] });
+      dlg.say(`F:${form.dataset.id}`, "system", `${form.dataset.id} linked to outline section ${sec.id}. Only the link was added; no section text changed.`);
       ctx.rerender();
     },
     "new-group": (data, form, ctx) => {
@@ -294,12 +337,18 @@ const f = {
       const ev = [...form.querySelectorAll('input[name="ev"]:checked')].map((x) => x.value);
       const counter = [...form.querySelectorAll('input[name="counter"]:checked')].map((x) => x.value);
       const cur = store.current(c);
-      if (data.text.trim() !== cur.text || data.reasoning.trim() !== cur.reasoning) {
-        store.addVersion(c, { text: data.text.trim(), reasoning: data.reasoning.trim() });
+      const approve = data.op === "approve";
+      if (approve && (!data.text.trim() || !ev.length)) {
+        form.querySelector(".form-error").textContent = "A claim needs text and at least one supporting record before approval.";
+        return;
+      }
+      const next = { text: data.text.trim(), reasoning: data.reasoning.trim(), evidence: ev, counter, significance: data.significance || "" };
+      const prev = { text: cur.text, reasoning: cur.reasoning, evidence: cur.evidence || c.evidence, counter: cur.counter || c.counter, significance: cur.significance ?? c.significance };
+      if (JSON.stringify(next) !== JSON.stringify(prev)) {
+        store.addVersion(c, next);
         store.flagDownstream(c.id, `${c.id} revised.`);
       }
-      c.evidence = ev; c.counter = counter; c.significance = data.significance || "";
-      const approve = data.op === "approve";
+      c.evidence = ev; c.counter = counter; c.significance = next.significance;
       if (approve) {
         c.status = "approved";
         dlg.say(`F:${c.id}`, "system", `${c.id} approved by the student (v${store.current(c).v}, as shown on screen). Source verification status is unchanged.`);
@@ -317,7 +366,8 @@ function poolIds(s) {
 }
 
 function synthesisView({ s }) {
-  const memberOf = (id) => s.groups.filter((g) => g.memberIds.includes(id)).map((g) => g.id);
+  const memberOf = (id) => s.groups.filter((g) => !g.discarded && g.memberIds.includes(id)).map((g) => g.id);
+  const discarded = s.groups.filter((g) => g.discarded);
   return `${stageHead("F", "Research synthesis", "Reconsider and reorganize your records around emerging problems. Groups hold references to original records, not copies. One item can belong to several groups.")}
     <h1>Synthesis</h1>
     <section aria-labelledby="cal-h">
@@ -328,7 +378,7 @@ function synthesisView({ s }) {
     </section>
     <section aria-labelledby="grp-h">
       <h2 id="grp-h">Groups</h2>
-      <div class="groups">${s.groups.map((g) => `
+      <div class="groups">${s.groups.filter((g) => !g.discarded).map((g) => `
         <article class="group" id="grp-${g.id}" aria-labelledby="gh-${g.id}">
           <header><h3 id="gh-${g.id}">${esc(g.name)}</h3><span class="hint">${g.memberIds.length} references</span></header>
           <ul class="members">${g.memberIds.map((m) => `<li>${evidenceChip(m).replace(/^<li class="ev">|<\/li>$/g, "")}
@@ -339,8 +389,11 @@ function synthesisView({ s }) {
             <button class="btn" type="submit">Add</button>
           </form>
           <form data-action="memo" data-g="${g.id}" class="memo"><label for="memo-${g.id}">Memo (optional)</label><textarea id="memo-${g.id}" name="memo" rows="2">${esc(g.memo)}</textarea><button class="btn btn-quiet" type="submit">Save memo</button></form>
-          <button class="btn btn-quiet" data-action="delete-group" data-g="${g.id}">Discard group<span class="visually-hidden"> ${esc(g.name)}</span></button>
+          ${s.confirmDiscard === g.id
+            ? `<p role="alert">Discard “${esc(g.name)}”? Its members and memo are kept and you can restore it.</p><div class="btn-row"><button class="btn" data-action="confirm-discard" data-g="${g.id}">Discard</button><button class="btn btn-quiet" data-action="cancel-discard">Cancel</button></div>`
+            : `<button class="btn btn-quiet" data-action="delete-group" data-g="${g.id}">Discard group<span class="visually-hidden"> ${esc(g.name)}</span></button>`}
         </article>`).join("")}</div>
+      ${discarded.length ? `<p class="hint">Discarded groups: ${discarded.map((g) => `${esc(g.name)} <button class="btn btn-quiet sm" data-action="restore-group" data-g="${g.id}">Restore<span class="visually-hidden"> ${esc(g.name)}</span></button>`).join("; ")}</p>` : ""}
       <form class="inline-form" data-action="new-group"><div class="field"><label for="ng">New group name</label><input id="ng" name="name" type="text"></div><button class="btn" type="submit">Create group</button></form>
     </section>
     <section aria-labelledby="cl-h">
@@ -378,6 +431,7 @@ function claimView({ s, route }) {
           <fieldset class="checks scroll"><legend>Supporting evidence</legend>${pool.map((id) => `<label><input type="checkbox" name="ev" value="${id}" ${c.evidence.includes(id) ? "checked" : ""}> <span class="clamp">${esc(store.recordLabel(id))}</span></label>`).join("")}</fieldset>
           <fieldset class="checks scroll"><legend>Conflicting evidence</legend>${pool.map((id) => `<label><input type="checkbox" name="counter" value="${id}" ${c.counter.includes(id) ? "checked" : ""}> <span class="clamp">${esc(store.recordLabel(id))}</span></label>`).join("")}</fieldset>
           <div class="field"><label for="cl-s">Broader significance (optional)</label><textarea id="cl-s" name="significance" rows="2">${esc(c.significance)}</textarea></div>
+          <p class="form-error" role="alert"></p>
           <div class="btn-row"><button class="btn" type="submit" name="op" value="save">Save as new version</button><button class="btn btn-primary" type="submit" name="op" value="approve">Save and approve claim</button></div>
           <p class="hint">Approval and AI review are separate from source verification.</p>
         </form>`}

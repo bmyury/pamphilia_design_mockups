@@ -22,9 +22,10 @@ export function say(key, actor, text, mode, extra = {}) {
 export function boundary(text) {
   const t = text.toLowerCase();
   if (/(double[- ]?check|confirm (it|this|that)|verify (it|this) (for me|yourself)|is (it|this) (correct|real)\?)/.test(t)) return "selfVerify";
-  if (/(write|draft|compose|generate|finish)\b.*\b(for me|paragraph|section|essay|conclusion|introduction|text)/.test(t)) return "write";
+  // Requests addressed to the tutor ("can you write…", "write my…"), not mentions such as "review my draft".
+  if (/(^|\b(can|could|would|will) you |please |just )(write|draft|compose|generate|finish|rewrite)\b.*\b(for me|paragraph|section|essay|conclusion|introduction|text|it)\b/.test(t)) return "write";
   if (/(cut|shorten|trim)\b.*\b(for me|it down|the essay|my essay)/.test(t)) return "cut";
-  if (/(interpret|what does .* mean|tell me the meaning|is it (a )?parody)/.test(t)) return "interpret";
+  if (/(interpret (the|this|it)|what does (the story|the ending|the narrator|zoshchenko|the bathhouse|this passage|this scene|it) mean|tell me the meaning|is it (a )?parody)/.test(t)) return "interpret";
   return null;
 }
 

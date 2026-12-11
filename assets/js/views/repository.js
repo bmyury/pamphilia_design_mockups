@@ -46,6 +46,7 @@ const repository = {
   },
   changes: {
     "filter-cat": (el, ctx) => { ctx.s.repoFilter = el.value; store.persist(); ctx.rerender(); },
+    "gview": (el, ctx) => { gview[el.dataset.g] = { ...(gview[el.dataset.g] || {}), [el.dataset.k]: el.value }; ctx.rerender(); },
   },
   submits: {
     "save-card": (data, form, ctx) => {
@@ -64,6 +65,11 @@ const repository = {
       members.forEach((m) => store.person(m).groups.push(id));
       store.persist(); ctx.rerender();
     },
+    "set-locator": (data, form, ctx) => {
+      const x = store.excerpt(form.dataset.id);
+      if (store.track(x, { locator: data.locator.trim() || null })) dlg.say("repository", "system", `${x.id} locator saved.`);
+      ctx.rerender();
+    },
     "add-relation": (data, form, ctx) => {
       if (!data.other || !data.kind.trim()) return;
       const p = store.person(form.dataset.id);
@@ -73,8 +79,12 @@ const repository = {
     "add-field": (data, form, ctx) => {
       const p = store.person(form.dataset.id);
       if (!data.name.trim()) return;
-      p.fields[data.name.trim()] = { value: data.value.trim() || null, kind: data.value.trim() ? "documented" : "missing", type: data.type, evidence: null, note: "" };
-      store.persist(); ctx.rerender();
+      const name = data.name.trim();
+      const val = { value: data.value.trim() || null, kind: data.value.trim() ? "documented" : "missing", type: data.type, evidence: null, note: "" };
+      const existed = name in p.fields;
+      store.track(p, { fields: { ...p.fields, [name]: val } });
+      if (existed) dlg.say("repository", "system", `${p.id} “${name}” replaced; the earlier value and its evidence are kept in the card history.`);
+      ctx.rerender();
     },
     "edit-category": (data, form, ctx) => {
       const cat = findCat(ctx.s, form.dataset.id);
@@ -152,7 +162,8 @@ function materialCard(s, m) {
       ${m.access.url ? `<p><a href="${esc(m.access.url)}" rel="noopener">${esc(m.access.url)}</a> <span class="hint">(link recorded; not read by the tutor)</span></p>` : ""}
       ${m.access.upload ? `<p>Upload: ${esc(m.access.upload)}</p>` : ""}
       <h4>Excerpts</h4>
-      ${exs.length ? `<ul class="plain">${exs.map((x) => `<li><span class="q-id">${x.id}</span> ${x.locator ? esc(x.locator) : statusBadge("missing", "Page not recorded")} ${actorBadge("student")} <span class="prose-sm">${esc(x.note)}</span></li>`).join("")}</ul>` : '<p class="hint">No excerpts.</p>'}
+      ${exs.length ? `<ul class="plain">${exs.map((x) => `<li><span class="q-id">${x.id}</span> ${x.locator ? esc(x.locator) : statusBadge("missing", "Page not recorded")} ${actorBadge("student")} <span class="prose-sm">${esc(x.note)}</span>
+        <form class="inline-form" data-action="set-locator" data-id="${x.id}"><div class="field"><label for="loc-${x.id}">Page or locator for ${x.id}</label><input id="loc-${x.id}" name="locator" type="text" value="${esc(x.locator || "")}"></div><button class="btn btn-quiet sm" type="submit">Save locator</button></form></li>`).join("")}</ul>` : '<p class="hint">No excerpts.</p>'}
     </section>
     <section class="card-area"><h3>Classifications</h3>
       ${[m.id, ...exs.map((x) => x.id)].map((t) => { const cs = catsFor(s, t); return cs.length ? `<p><span class="q-id">${t}</span> ${cs.map(({ c, sys, stale }) => `<span class="badge ${stale ? "b-warn" : "b-open"}">${icon(stale ? "alert" : "dot")}${esc(sys.name)}: ${esc(c.label)}${stale ? " (review)" : ""}</span>`).join(" ")}</p>` : ""; }).join("") || '<p class="hint">Not classified.</p>'}
@@ -217,15 +228,27 @@ function fieldValue(f) {
   return `<strong>${esc(f.value)}</strong>${ev}`;
 }
 
+const gview = {};
 function groups({ s }) {
   return `<p class="hint">One person can belong to several groups, each with its own analytical fields. Groups use the same person records, not copies.</p>` + s.personGroups.map((g) => {
     const members = g.memberIds.map((id) => store.person(id));
+    // Sort and filter change the display only; counts below always cover the whole group.
+    const v = gview[g.id] || { sort: "", show: "" };
+    const valOf = (p, f) => { const x = p.fields[f]; return x && x.kind !== "missing" && x.value != null ? String(x.value) : null; };
+    let rows = members;
+    if (v.show) { const [f, val] = v.show.split("\u0001"); rows = rows.filter((p) => (val === "" ? valOf(p, f) === null : valOf(p, f) === val)); }
+    if (v.sort) rows = [...rows].sort((a, b) => (v.sort === "person" ? a.label.localeCompare(b.label) : (valOf(a, v.sort) ?? "\uffff").localeCompare(valOf(b, v.sort) ?? "\uffff")));
+    const opts = g.fields.flatMap((f) => [...new Set(members.map((p) => valOf(p, f)))].map((val) => [`${f}\u0001${val ?? ""}`, `${f}: ${val ?? "not recorded"}`]));
     return `<section class="pgroup" aria-labelledby="pg-${g.id}">
       <h2 id="pg-${g.id}">${esc(g.name)}</h2>
       <p class="method-note"><strong>Method note.</strong> ${esc(g.methodNote)}</p>
-      <div class="table-wrap" tabindex="0"><table><caption>Comparative table (${members.length} people; same records, not copies)</caption>
+      <div class="inline-form">
+        <div class="field"><label for="gs-${g.id}">Sort by</label><select id="gs-${g.id}" data-action="gview" data-g="${g.id}" data-k="sort"><option value="">Group order</option><option value="person" ${v.sort === "person" ? "selected" : ""}>Person</option>${g.fields.map((f) => `<option value="${esc(f)}" ${v.sort === f ? "selected" : ""}>${esc(f)}</option>`).join("")}</select></div>
+        <div class="field"><label for="gf-${g.id}">Show</label><select id="gf-${g.id}" data-action="gview" data-g="${g.id}" data-k="show"><option value="">All members</option>${opts.map(([k, l]) => `<option value="${esc(k)}" ${v.show === k ? "selected" : ""}>${esc(l)}</option>`).join("")}</select></div>
+      </div>
+      <div class="table-wrap" tabindex="0"><table><caption>Comparative table (${rows.length === members.length ? `${members.length} people` : `${rows.length} of ${members.length} people shown`}; same records, not copies)</caption>
         <thead><tr><th scope="col">Person</th>${g.fields.map((f) => `<th scope="col">${esc(f)}</th>`).join("")}</tr></thead>
-        <tbody>${members.map((p) => `<tr><th scope="row"><a href="#/repository/persons/${p.id}">${esc(p.label)}</a></th>${g.fields.map((f) => `<td>${fieldValue(p.fields[f])}</td>`).join("")}</tr>`).join("")}</tbody>
+        <tbody>${rows.map((p) => `<tr><th scope="row"><a href="#/repository/persons/${p.id}">${esc(p.label)}</a></th>${g.fields.map((f) => `<td>${fieldValue(p.fields[f])}</td>`).join("")}</tr>`).join("")}</tbody>
       </table></div>
       ${g.fields.map((f) => {
         const vals = members.map((p) => p.fields[f]);
